@@ -1,0 +1,22 @@
+{
+  "name": "registre-heresy",
+  "version": "1.0.0",
+  "description": "Registre de guilde Heresy (WoW Forever) : Vercel + Neon",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "migrate": "node scripts/migrate.mjs",
+    "import-dump": "node scripts/import-dump.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.17"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

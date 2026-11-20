@@ -1,0 +1,1857 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Registre de guilde</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: one ledger column — guild banner, composition strip, filter bar, roster table; editing happens in a side sheet. */
+:root {
+  --bg: #eef0f3;
+  --surface: #ffffff;
+  --sunk: #e3e7ec;
+  --fg: #1b2230;
+  --muted: #5a6577;
+  --line: #cfd5de;
+  --accent: #2f4f8f;
+  --accent-ink: #ffffff;
+  --danger: #a32b2b;
+  --ok: #2c7a4b;
+  --q-poor: #7c7c7c; --q-common: #1b2230; --q-uncommon: #1a8a00; --q-rare: #0062c4; --q-epic: #8a2fd0; --q-legendary: #c45f00;
+  --font-display: "Marcellus SC", "Trajan Pro", Georgia, serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161e; --surface: #1a202b; --sunk: #222a37; --fg: #e6e9ef; --muted: #98a2b3;
+    --line: #2f3847; --accent: #8fb0f0; --accent-ink: #0f1520; --danger: #f08a8a; --ok: #7fd3a0;
+    --q-poor: #9d9d9d; --q-common: #f2f2f2; --q-uncommon: #4ddc3a; --q-rare: #3a96f0; --q-epic: #b86cf5; --q-legendary: #ff9a2e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161e; --surface: #1a202b; --sunk: #222a37; --fg: #e6e9ef; --muted: #98a2b3;
+  --line: #2f3847; --accent: #8fb0f0; --accent-ink: #0f1520; --danger: #f08a8a; --ok: #7fd3a0;
+  --q-poor: #9d9d9d; --q-common: #f2f2f2; --q-uncommon: #4ddc3a; --q-rare: #3a96f0; --q-epic: #b86cf5; --q-legendary: #ff9a2e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+.wrap > *, .comp > *, .filters > * { min-width: 0 }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+}
+.wrap {
+  max-width: 1080px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+  display: grid; gap: 20px;
+}
+button, input, select, textarea { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+/* Banner */
+.banner { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; border-bottom: 1px solid var(--line); padding-bottom: 18px }
+.banner .eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted) }
+.banner h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 4px 0 0; text-wrap: balance }
+.banner .sub { color: var(--muted); margin-top: 4px }
+.faction { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; border: 1px solid currentColor; margin-left: 6px; vertical-align: 2px }
+.faction.alliance { color: #2f62b8 } .faction.horde { color: #b8322f }
+:root[data-theme="dark"] .faction.alliance { color: #7aa5ef } :root[data-theme="dark"] .faction.horde { color: #ef7d7a }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .faction.alliance { color: #7aa5ef } :root:not([data-theme="light"]) .faction.horde { color: #ef7d7a } }
+.banner-actions { display: flex; gap: 8px; flex-wrap: wrap }
+
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 14px; border-radius: var(--radius); font-weight: 500 }
+.btn:hover { border-color: var(--muted) }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
+.btn.primary:hover { filter: brightness(1.08) }
+.btn.danger { color: var(--danger); border-color: var(--danger); background: transparent }
+.btn[disabled] { opacity: .5; cursor: not-allowed }
+
+/* Composition strip */
+.comp { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px }
+.stat .k { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.stat .v { font-family: var(--font-data); font-size: 24px; font-variant-numeric: tabular-nums }
+.stat .v small { font-size: 13px; color: var(--muted) }
+.classbar-box { grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 10px }
+.classbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--sunk) }
+.classbar span { display: block; height: 100%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18) }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted) }
+.legend b { color: var(--fg); font-family: var(--font-data); font-weight: 500 }
+
+/* Filters */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.filters input[type=search] { flex: 1 1 220px; min-width: 0 }
+.field, .filters input, .filters select { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px }
+.filters .count { margin-left: auto; color: var(--muted); font-size: 13px }
+.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted) }
+
+/* Table */
+.table-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto }
+table { width: 100%; border-collapse: collapse; min-width: 720px }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle }
+th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--sunk); white-space: nowrap }
+th button { all: unset; cursor: pointer } th button:focus-visible { outline: 2px solid var(--accent) }
+th .dir { font-size: 10px; margin-left: 4px }
+tbody tr { cursor: pointer } tbody tr:hover { background: var(--sunk) }
+tbody tr:last-child td { border-bottom: 0 }
+.name { font-weight: 600; display: flex; align-items: center; gap: 8px }
+.cdot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.25) }
+.alt { font-size: 12px; color: var(--muted); font-weight: 400 }
+.lvl { font-family: var(--font-data); font-variant-numeric: tabular-nums }
+.lvl.cap { color: var(--ok) }
+.role { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap }
+.role.Tank { border-color: #6b7da3 } .role.Soins { border-color: #4d9a6a } .role.DPS { border-color: #b5654a }
+.note { color: var(--muted); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rank { white-space: nowrap }
+
+.empty, .notice { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted); display: grid; gap: 10px; justify-items: center }
+.empty h2 { font-family: var(--font-display); font-weight: 400; color: var(--fg); margin: 0; font-size: 22px }
+.notice { border-style: solid; padding: 12px 16px; text-align: left; justify-items: start }
+
+/* Sheet */
+.scrim { position: fixed; inset: 0; background: rgba(10,14,20,.45); z-index: 20 }
+.sheet { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: var(--surface); border-left: 1px solid var(--line); z-index: 21; display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px) }
+.sheet header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line) }
+.sheet h2 { font-family: var(--font-display); font-weight: 400; margin: 0; font-size: 22px }
+.sheet form { padding: 16px 20px; overflow-y: auto; display: grid; gap: 14px; flex: 1; align-content: start }
+.sheet label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted) }
+.sheet .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.sheet .field { width: 100%; background: var(--bg) }
+.sheet textarea { min-height: 80px; resize: vertical }
+.sheet .hint { font-weight: 400; font-size: 12px }
+.sheet label.chk { display: flex; align-items: flex-start; gap: 8px; font-weight: 400; color: var(--fg) }
+.sheet label.chk input { margin-top: 3px; flex: none }
+.sheet footer { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; padding: 14px 20px; border-top: 1px solid var(--line) }
+.sheet footer .right { display: flex; gap: 8px; margin-left: auto }
+.confirm { background: var(--sunk); border-radius: var(--radius); padding: 10px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px }
+.err { color: var(--danger); font-size: 13px; min-height: 1em }
+.icon-btn { border: 0; background: transparent; font-size: 22px; line-height: 1; padding: 4px 8px; border-radius: 6px; color: var(--muted) }
+.icon-btn:hover { background: var(--sunk) }
+/* Tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-top: -8px }
+.tab { padding: 8px 14px; color: var(--muted); text-decoration: none; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px }
+.tab:hover { color: var(--fg) }
+.tab[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent) }
+
+/* Raid roster builder: rosters list | groups | members to drag */
+.rb { display: grid; grid-template-columns: 200px minmax(0, 1fr) 260px; gap: 16px; align-items: start }
+.rb h2 { font-family: var(--font-display); font-weight: 400; font-size: 20px; margin: 0 }
+.rb-side, .rb-pool { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: grid; gap: 10px; position: sticky; top: 12px }
+.rb-side-head { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+.rb-side-head .btn { padding: 5px 10px; font-size: 13px }
+.rb-list { display: grid; gap: 4px }
+.rb-list button { all: unset; cursor: pointer; padding: 8px 10px; border-radius: 6px; display: grid; gap: 1px }
+.rb-list button:hover { background: var(--sunk) }
+.rb-list button[aria-current="true"] { background: var(--sunk); box-shadow: inset 3px 0 0 var(--accent) }
+.rb-list button:focus-visible { outline: 2px solid var(--accent) }
+.rb-list .n { font-weight: 600; overflow-wrap: anywhere } .rb-list .s { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }
+.rb-pool { max-height: calc(100vh - 24px); grid-template-rows: auto auto auto auto minmax(0, 1fr) }
+.rb-pool-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.rb-pool-filters select { flex: 1 1 100px; min-width: 0 }
+.rb-pool .field { padding: 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); width: 100% }
+.rb-hint { margin: 0; font-size: 12px; color: var(--muted) }
+.rb-chips { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 60px; padding: 2px; border-radius: var(--radius) }
+.rb-main { display: grid; gap: 14px; min-width: 0 }
+.rb-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center }
+.rb-head input.title { font-family: var(--font-display); font-size: 24px; border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 2px 6px; flex: 1 1 220px; min-width: 0 }
+.rb-head input.title:hover:not([readonly]), .rb-head input.title:focus { border-color: var(--line); background: var(--surface) }
+.rb-head select { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px }
+.rb-sum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px }
+.rb-sum .pill { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-variant-numeric: tabular-nums }
+.rb-sum .pill b { font-family: var(--font-data); font-weight: 500 }
+.rb-sum .pill.warn { border-color: var(--danger); color: var(--danger) }
+.rb-classes { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted) }
+.rb-classes span { display: inline-flex; gap: 5px; align-items: center } .rb-classes b { color: var(--fg); font-family: var(--font-data); font-weight: 500 }
+.rb-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px }
+.rb-group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; display: grid; gap: 4px; align-content: start }
+.rb-group h3 { margin: 0 0 2px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600 }
+.slot-r { min-height: 34px; border: 1px dashed var(--line); border-radius: 6px; display: flex; align-items: stretch }
+.slot-r.empty { color: var(--muted); font-size: 12px; align-items: center; padding: 0 8px }
+.slot-r.over, .dropzone.over { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--sunk) }
+.rb-bench { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; display: grid; gap: 6px }
+.rb-bench h3 { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600 }
+.rb-bench .rb-chips { flex-direction: row; flex-wrap: wrap; overflow: visible; border: 1px dashed var(--line); padding: 6px }
+.pchip { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--cls, var(--line));
+  font-size: 13px; cursor: grab; user-select: none; min-width: 0; flex: 1 }
+.rb-bench .pchip { flex: 0 1 auto }
+.pchip[aria-pressed="true"] { outline: 2px solid var(--accent); background: var(--sunk) }
+.pchip.ro { cursor: default }
+.pchip .pn { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 }
+.pchip .pr { font-size: 11px; color: var(--muted); white-space: nowrap }
+.pchip .pi { font-family: var(--font-data); font-size: 11px; color: var(--muted) }
+.pchip .px { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: 0 2px; cursor: pointer; border-radius: 4px }
+.pchip .px:hover { color: var(--danger) }
+.rb-empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted); display: grid; gap: 10px; justify-items: center }
+.rb-empty h2 { color: var(--fg) }
+.rb-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto }
+.rb-tools .btn { padding: 6px 10px; font-size: 13px }
+@media (max-width: 1000px) { .rb { grid-template-columns: 180px minmax(0, 1fr) } .rb-pool { grid-column: 1 / -1; position: static; max-height: none } .rb-pool .rb-chips { flex-direction: row; flex-wrap: wrap; max-height: 260px } .rb-pool .pchip { flex: 0 1 200px } }
+@media (max-width: 640px) { .rb { grid-template-columns: 1fr } .rb-side { position: static } }
+
+/* Loot: evenings list | counters or recap */
+.lt { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start }
+.lt h2 { font-family: var(--font-display); font-weight: 400; font-size: 20px; margin: 0 }
+.lt-create { display: grid; gap: 8px; background: var(--sunk); border-radius: var(--radius); padding: 10px }
+.lt-create label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted) }
+.lt-create .field, .lt-create select, .lt-create input { width: 100%; padding: 6px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius) }
+.lt-create .chk { display: flex; gap: 6px; align-items: center; font-weight: 400; color: var(--fg); font-size: 13px }
+.lt-create .chk input { width: auto }
+.lt-create .row { display: flex; gap: 6px; justify-content: flex-end }
+.lt-create .row .btn { padding: 5px 10px; font-size: 13px }
+.testbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; border: 2px dashed var(--danger); color: var(--danger); border-radius: var(--radius); padding: 8px 12px; font-weight: 600; font-size: 14px }
+.testbar .btn { padding: 5px 10px; font-size: 13px }
+.lt-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline }
+.lt-head h2 { font-size: 24px; overflow-wrap: anywhere }
+.lt-head .meta { color: var(--muted); font-size: 14px }
+.lt-head .rb-tools { align-self: center }
+.lt-rows { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: grid }
+.lt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); border-left: 4px solid var(--cls, var(--line)) }
+.lt-row:last-child { border-bottom: 0 }
+.lt-row .who { display: flex; gap: 8px; align-items: baseline; min-width: 0; flex-wrap: wrap }
+.lt-row .who b { overflow-wrap: anywhere } .lt-row .who span { font-size: 12px; color: var(--muted) }
+.counter { display: inline-flex; align-items: center; gap: 4px }
+.counter button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); font-size: 20px; line-height: 1; font-weight: 600 }
+.counter button:hover:not([disabled]) { border-color: var(--muted) }
+.counter button.plus { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
+.counter button[disabled] { opacity: .35; cursor: not-allowed }
+.counter output { min-width: 2.2ch; text-align: center; font-family: var(--font-data); font-size: 20px; font-variant-numeric: tabular-nums }
+.lt-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.lt-add select { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; min-width: 0; flex: 1 1 200px; max-width: 320px }
+.lt-pick { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px }
+.lt-pick label { display: flex; gap: 8px; align-items: center; font-size: 14px }
+.lt-pick .d { color: var(--muted); font-size: 12px; margin-left: auto; font-variant-numeric: tabular-nums }
+.lt-pick-tools { display: flex; gap: 8px; flex-wrap: wrap }
+.lt-pick-tools .btn { padding: 5px 10px; font-size: 13px }
+.lt-table { width: 100%; border-collapse: collapse; min-width: 0 }
+.lt-table th, .lt-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left }
+.lt-table th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--sunk) }
+.lt-table td.num, .lt-table th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums }
+.lt-table .bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--accent); vertical-align: middle; margin-left: 8px; opacity: .7 }
+@media (max-width: 760px) { .lt { grid-template-columns: 1fr } .lt .rb-side { position: static } }
+
+/* Armory dialog */
+.modal { position: fixed; z-index: 21; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(760px, calc(100% - 32px)); max-height: calc(100% - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 18px 48px rgba(10,14,20,.28) }
+.modal header { display: flex; gap: 14px; align-items: flex-start; padding: 18px 20px; border-bottom: 1px solid var(--line); border-top: 4px solid var(--cls, var(--line)) }
+.modal header .who { flex: 1; min-width: 0 }
+.modal header h2 { font-family: var(--font-display); font-weight: 400; font-size: 26px; margin: 0; line-height: 1.15; overflow-wrap: anywhere }
+.modal header .meta { color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px }
+.modal .body { padding: 16px 20px 20px; overflow-y: auto; display: grid; gap: 16px }
+.ilvl-sum { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; font-size: 14px; color: var(--muted) }
+.ilvl-sum b { font-family: var(--font-data); font-size: 22px; color: var(--fg); font-weight: 500 }
+.doll { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px }
+.doll .weapons { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; border-top: 1px solid var(--line); padding-top: 10px }
+.doll .col { display: grid; gap: 6px; align-content: start }
+.slot { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; min-height: 40px; min-width: 0 }
+.slot .ic { width: 36px; height: 36px; border-radius: 6px; border: 2px solid var(--q, var(--line)); background: var(--sunk); display: block; object-fit: cover }
+.slot .ic.empty { border-style: dashed }
+.slot .txt { min-width: 0; line-height: 1.25 }
+.slot .iname { font-weight: 600; font-size: 14px; color: var(--q, var(--muted)); overflow-wrap: anywhere }
+.slot .isub { font-size: 12px; color: var(--muted) }
+.slot .isub .ench { color: var(--ok) }
+.q-POOR { --q: var(--q-poor) } .q-COMMON { --q: var(--q-common) } .q-UNCOMMON { --q: var(--q-uncommon) }
+.q-RARE { --q: var(--q-rare) } .q-EPIC { --q: var(--q-epic) } .q-LEGENDARY { --q: var(--q-legendary) } .q-ARTIFACT, .q-HEIRLOOM { --q: var(--q-legendary) }
+.alts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; color: var(--muted) }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center }
+button.chip:hover { border-color: var(--muted) }
+.nogear { border: 1px dashed var(--line); border-radius: var(--radius); padding: 16px; color: var(--muted); font-size: 14px; display: grid; gap: 6px }
+.nogear code { font-family: var(--font-data); background: var(--sunk); padding: 1px 6px; border-radius: 4px; color: var(--fg) }
+.mnote { white-space: pre-wrap; font-size: 14px; background: var(--sunk); border-radius: var(--radius); padding: 10px 12px }
+.gear-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-left: 2px; vertical-align: middle }
+@media (max-width: 600px) { .doll, .doll .weapons { grid-template-columns: 1fr } .modal { top: auto; bottom: 0; transform: translateX(-50%); width: 100%; border-radius: 12px 12px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px) } }
+.ipreview { display: grid; gap: 8px }
+.ipreview .line { display: flex; justify-content: space-between; gap: 12px; background: var(--sunk); border-radius: var(--radius); padding: 8px 12px; font-size: 14px }
+.ipreview .line b { font-family: var(--font-data); font-weight: 500 }
+.ipreview details { font-size: 13px; color: var(--muted) }
+.ipreview details ul { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow-y: auto }
+.ipreview .warn { color: var(--danger); font-size: 13px }
+.sheet.wide { width: min(640px, 100%) }
+.topbar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; color: var(--muted); flex-wrap: wrap }
+.topbar img { width: 24px; height: 24px; border-radius: 50% }
+.topbar .who { display: flex; align-items: center; gap: 8px; color: var(--fg) }
+.topbar .rolep { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted) }
+.topbar a.btn { text-decoration: none; padding: 5px 12px; font-size: 13px }
+.acc-list { display: grid; gap: 6px }
+.acc-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--sunk); border-radius: var(--radius); padding: 8px 10px }
+.acc-row img, .acc-row .ph { width: 28px; height: 28px; border-radius: 50%; background: var(--line) }
+.acc-row .nm { min-width: 0; display: grid } .acc-row .nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.acc-row .nm span { font-size: 12px; color: var(--muted) }
+.acc-row select { background: var(--bg) }
+.rb-side-btns { display: flex; gap: 6px }
+.rb-side-btns .btn { white-space: nowrap }
+.rb-side-head:has(.rb-side-btns) { flex-wrap: wrap; row-gap: 6px }
+.rh-step { display: grid; gap: 10px }
+.rh-open { display: flex; gap: 8px; flex-wrap: wrap }
+.rh-open a.btn { text-decoration: none }
+.rh-list { display: grid; gap: 4px }
+.rh-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 4px 10px; align-items: center; padding: 6px 10px; border-radius: var(--radius); background: var(--sunk); border-left: 3px solid var(--cls, var(--line)) }
+.rh-row .who { min-width: 0; display: grid; gap: 1px }
+.rh-row .who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rh-row .who span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rh-row select { width: 100%; min-width: 0; background: var(--bg) }
+.rh-row.check { box-shadow: inset 0 0 0 1px var(--warn-line, #c9a227) }
+.rh-row.none select { color: var(--muted) }
+.rh-tag { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); margin-left: 6px; vertical-align: 1px }
+.rh-sec { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0 2px }
+.rh-opts { display: grid; gap: 8px; background: var(--sunk); border-radius: var(--radius); padding: 10px 12px }
+.rh-opts label { display: flex; gap: 8px; align-items: center; font-weight: 400; color: var(--fg); font-size: 14px }
+@media (max-width: 520px) { .rh-row { grid-template-columns: 1fr } }
+
+@media (max-width: 560px) { .sheet .row2 { grid-template-columns: 1fr } .filters .count { margin-left: 0; width: 100% } }
+@media (prefers-reduced-motion: no-preference) { .sheet { animation: slide .18s ease-out } @keyframes slide { from { transform: translateX(24px); opacity: .6 } } }
+</style>
+
+<div class="wrap">
+  <div class="topbar" id="account" aria-label="Compte"></div>
+  <section class="banner">
+    <div>
+      <div class="eyebrow">World of Warcraft : Forever · Registre de guilde</div>
+      <h1 id="guild-name">Votre guilde</h1>
+      <div class="sub" id="guild-sub">Royaume non renseigné</div>
+    </div>
+    <div class="banner-actions">
+      <button class="btn" id="access" type="button" hidden>Accès</button>
+      <button class="btn" id="edit-guild" type="button" hidden>Modifier la guilde</button>
+      <button class="btn" id="bnet-sync" type="button" hidden title="Relire personnages et équipements sur l'API Battle.net">Actualiser (Battle.net)</button>
+      <button class="btn" id="import" type="button" hidden>Importer depuis le jeu</button>
+      <button class="btn primary" id="add" type="button" hidden>Ajouter un membre</button>
+    </div>
+  </section>
+
+  <nav class="tabs" aria-label="Vues">
+    <a href="#registre" class="tab" id="tab-registre" aria-current="page">Registre</a>
+    <a href="#rosters" class="tab" id="tab-rosters">Rosters de raid</a>
+    <a href="#loot" class="tab" id="tab-loot">Loot</a>
+  </nav>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <div id="view-rosters" class="rb" hidden>
+    <aside class="rb-side" aria-label="Rosters">
+      <div class="rb-side-head"><h2>Rosters</h2><span class="rb-side-btns"><button class="btn" id="r-rh" type="button" hidden title="Créer un roster à partir des inscriptions d'un événement Raid-Helper">Raid-Helper</button><button class="btn primary" id="r-new" type="button" hidden>Nouveau</button></span></div>
+      <div id="r-list" class="rb-list"></div>
+    </aside>
+    <section class="rb-main" id="r-main" aria-live="polite"></section>
+    <aside class="rb-pool" aria-label="Membres disponibles">
+      <h2>Membres</h2>
+      <input type="search" id="p-q" class="field" placeholder="Chercher…" aria-label="Chercher un membre">
+      <div class="rb-pool-filters">
+        <select id="p-role" class="field" aria-label="Rôle"><option value="">Tous les rôles</option><option>Tank</option><option>Soins</option><option>DPS</option></select>
+        <label class="chk"><input type="checkbox" id="p-60" checked> Niveau 60</label>
+        <label class="chk"><input type="checkbox" id="p-mains"> Mains</label>
+      </div>
+      <p class="rb-hint" id="p-hint"></p>
+      <div id="p-list" class="rb-chips dropzone" data-zone="pool"></div>
+    </aside>
+  </div>
+
+  <div id="view-loot" class="lt" hidden>
+    <aside class="rb-side" aria-label="Soirées de raid">
+      <div class="rb-side-head"><h2>Soirées</h2><button class="btn primary" id="l-new" type="button" hidden>Nouvelle</button></div>
+      <div id="l-create" class="lt-create" hidden></div>
+      <div id="l-list" class="rb-list"></div>
+      <button class="btn" id="l-recap-btn" type="button">Récapitulatif</button>
+    </aside>
+    <section class="rb-main" id="l-main" aria-live="polite"></section>
+  </div>
+
+  <div id="view-registre">
+  <section class="comp" id="comp" aria-label="Composition de la guilde"></section>
+
+  <section class="filters" aria-label="Filtres">
+    <input type="search" id="q" placeholder="Chercher un nom, une note…" aria-label="Rechercher">
+    <select id="f-class" aria-label="Classe"><option value="">Toutes les classes</option></select>
+    <select id="f-role" aria-label="Rôle"><option value="">Tous les rôles</option></select>
+    <select id="f-rank" aria-label="Rang"><option value="">Tous les rangs</option></select>
+    <label class="chk"><input type="checkbox" id="f-mains"> Mains seulement</label>
+    <span class="count" id="count"></span>
+  </section>
+
+  <div id="list"></div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <header><h2 id="sheet-title">Ajouter un membre</h2><button class="icon-btn" id="close" type="button" aria-label="Fermer">×</button></header>
+  <form id="member-form" novalidate>
+    <label>Nom du personnage<input class="field" id="m-name" required maxlength="24" autocomplete="off"></label>
+    <div class="row2">
+      <label>Classe<select class="field" id="m-class" required></select></label>
+      <label>Rôle<select class="field" id="m-role" required></select></label>
+    </div>
+    <div class="row2">
+      <label>Niveau<input class="field" id="m-level" type="number" min="1" max="60" value="60" inputmode="numeric"></label>
+      <label>Rang<select class="field" id="m-rank"></select></label>
+    </div>
+    <div class="row2">
+      <label>Race<select class="field" id="m-race"></select></label>
+      <label>Main de <span class="hint">(si reroll)</span><input class="field" id="m-main" maxlength="24" list="mains-list" autocomplete="off"></label>
+    </div>
+    <datalist id="mains-list"></datalist>
+    <label>Métiers<input class="field" id="m-prof" maxlength="60" placeholder="Alchimie 300, Herboristerie 300"></label>
+    <label>Note<textarea class="field" id="m-note" maxlength="400" placeholder="Disponibilités, attunements, résistances…"></textarea></label>
+    <p class="err" id="m-err" role="alert"></p>
+  </form>
+  <footer>
+    <div id="del-zone"></div>
+    <div class="right">
+      <button class="btn" id="cancel" type="button">Annuler</button>
+      <button class="btn primary" id="save" type="button">Enregistrer</button>
+    </div>
+  </footer>
+</aside>
+
+<aside class="sheet" id="gsheet" hidden role="dialog" aria-modal="true" aria-labelledby="gsheet-title">
+  <header><h2 id="gsheet-title">La guilde</h2><button class="icon-btn" id="gclose" type="button" aria-label="Fermer">×</button></header>
+  <form id="guild-form" novalidate>
+    <label>Nom de la guilde<input class="field" id="g-name" maxlength="24" autocomplete="off"></label>
+    <label>Royaume<input class="field" id="g-realm" maxlength="40" autocomplete="off"></label>
+    <label>Faction<select class="field" id="g-faction"><option value="">Non précisée</option><option value="alliance">Alliance</option><option value="horde">Horde</option></select></label>
+    <p class="err" id="g-err" role="alert"></p>
+  </form>
+  <footer><div class="right"><button class="btn" id="gcancel" type="button">Annuler</button><button class="btn primary" id="gsave" type="button">Enregistrer</button></div></footer>
+</aside>
+
+<section class="modal" id="armory" hidden role="dialog" aria-modal="true" aria-labelledby="a-name">
+  <header>
+    <div class="who"><h2 id="a-name"></h2><div class="meta" id="a-meta"></div></div>
+    <button class="btn" id="a-edit" type="button" hidden>Modifier</button>
+    <button class="icon-btn" id="a-close" type="button" aria-label="Fermer">×</button>
+  </header>
+  <div class="body" id="a-body"></div>
+</section>
+
+<aside class="sheet" id="isheet" hidden role="dialog" aria-modal="true" aria-labelledby="isheet-title">
+  <header><h2 id="isheet-title">Importer depuis le jeu</h2><button class="icon-btn" id="iclose" type="button" aria-label="Fermer">×</button></header>
+  <form id="import-form" novalidate>
+    <p class="hint" style="margin:0;color:var(--muted)">En jeu, tapez <b>/gexport</b> avec l'addon Guild Registre Export et collez le texte ici. Ou choisissez le fichier produit par <b>sync_guild.py</b> (armurerie Battle.net).</p>
+    <label>Fichier d'import<input class="field" id="i-file" type="file" accept=".txt,text/plain"></label>
+    <label>Texte exporté<textarea class="field" id="i-text" spellcheck="false" placeholder="GREX1:{…}" style="min-height:120px;font-family:var(--font-data);font-size:12px"></textarea></label>
+    <div id="i-preview" class="ipreview"></div>
+    <label class="chk" id="i-prune-row" hidden><input type="checkbox" id="i-prune"> <span id="i-prune-label"></span></label>
+    <p class="err" id="i-err" role="alert"></p>
+  </form>
+  <footer><div class="right"><button class="btn" id="icancel" type="button">Annuler</button><button class="btn primary" id="iapply" type="button" disabled>Appliquer l'import</button></div></footer>
+</aside>
+
+<aside class="sheet wide" id="rhsheet" hidden role="dialog" aria-modal="true" aria-labelledby="rhsheet-title">
+  <header><h2 id="rhsheet-title">Importer depuis Raid-Helper</h2><button class="icon-btn" id="rhclose" type="button" aria-label="Fermer">×</button></header>
+  <form id="rh-form" novalidate>
+    <label>Lien de l'événement<input class="field" id="rh-link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://raid-helper.xyz/event/1548897741722226699"></label>
+    <div id="rh-step2" class="rh-step" hidden>
+      <p class="hint" style="margin:0;color:var(--muted)">La page ne peut pas lire Raid-Helper elle-même. Ouvrez les inscriptions, faites <b>Ctrl+A</b> puis <b>Ctrl+C</b>, revenez ici et collez le texte.</p>
+      <div class="rh-open"><a class="btn" id="rh-api" target="_blank" rel="noopener noreferrer">Ouvrir les inscriptions</a><button class="btn" id="rh-copy" type="button">Copier l'adresse</button></div>
+      <label>Inscriptions copiées<textarea class="field" id="rh-json" spellcheck="false" placeholder='{"signUps":[…]}' style="min-height:70px;font-family:var(--font-data);font-size:12px"></textarea></label>
+    </div>
+    <div id="rh-preview" class="ipreview"></div>
+    <p class="err" id="rh-err" role="alert"></p>
+  </form>
+  <footer><div class="right"><button class="btn" id="rhcancel" type="button">Annuler</button><button class="btn primary" id="rhapply" type="button" disabled>Créer le roster</button></div></footer>
+</aside>
+
+<aside class="sheet" id="accsheet" hidden role="dialog" aria-modal="true" aria-labelledby="accsheet-title">
+  <header><h2 id="accsheet-title">Accès au registre</h2><button class="icon-btn" id="accclose" type="button" aria-label="Fermer">×</button></header>
+  <form id="acc-form" novalidate>
+    <p class="hint" style="margin:0;color:var(--muted)">Chaque personne apparaît ici après sa première connexion avec Discord. <b>Membre</b> : consultation. <b>Officier</b> : registre, rosters et loots. <b>GM</b> : tout, y compris la guilde et ces accès.</p>
+    <div id="acc-list" class="acc-list"></div>
+    <p class="err" id="acc-err" role="alert"></p>
+  </form>
+  <footer><div class="right"><button class="btn primary" id="accdone" type="button">Fermer</button></div></footer>
+</aside>
+
+<script src="/client.js"></script>
+<script>
+// WoW: Forever character names: letters with single spaces, apostrophes or hyphens between them, up to 24 characters.
+const NAME_MAX = 24;
+const NAME_RE = /^[\p{L}\p{M}]+(?:[ '\-][\p{L}\p{M}]+)*$/u;
+const cleanName = s => (typeof s === "string" ? s : "").normalize("NFC").replace(/\s+/g, " ").trim();
+const validName = n => n.length >= 2 && n.length <= NAME_MAX && NAME_RE.test(n);
+const CLASS_FILES = { WARRIOR: "Guerrier", PALADIN: "Paladin", HUNTER: "Chasseur", ROGUE: "Voleur", PRIEST: "Prêtre", SHAMAN: "Chaman", MAGE: "Mage", WARLOCK: "Démoniste", DRUID: "Druide" };
+const CLASSES = {
+  Druide:     { color: "#FF7C0A", roles: ["Tank", "Soins", "DPS"], faction: null },
+  Chasseur:   { color: "#AAD372", roles: ["DPS"], faction: null },
+  Mage:       { color: "#3FC7EB", roles: ["DPS"], faction: null },
+  Paladin:    { color: "#F48CBA", roles: ["Soins", "Tank", "DPS"], faction: "alliance" },
+  "Prêtre":   { color: "#FFFFFF", roles: ["Soins", "DPS"], faction: null },
+  Voleur:     { color: "#FFF468", roles: ["DPS"], faction: null },
+  Chaman:     { color: "#0070DD", roles: ["Soins", "DPS"], faction: "horde" },
+  "Démoniste":{ color: "#8788EE", roles: ["DPS"], faction: null },
+  Guerrier:   { color: "#C69B6D", roles: ["Tank", "DPS"], faction: null },
+};
+const ROLES = ["Tank", "Soins", "DPS"];
+const DEFAULT_RANKS = ["Maître de guilde", "Officier", "Raider", "Membre", "Recrue", "Reroll"];
+// Ranks come from the game once an editor has imported them; otherwise the defaults.
+function ranks() { const r = state.guild.ranks; return Array.isArray(r) && r.length ? r : DEFAULT_RANKS; }
+function rankChoices(current) { const r = ranks(); return current && !r.includes(current) ? [...r, current] : r; }
+const RACES = { alliance: ["Humain", "Nain", "Elfe de la nuit", "Gnome"], horde: ["Orc", "Mort-vivant", "Tauren", "Troll"] };
+const LEVEL_CAP = 60;
+
+const $ = id => document.getElementById(id);
+const state = { members: [], guild: {}, loaded: false, canWrite: true, canAdmin: false, sort: { key: "rank", dir: 1 }, editing: null, confirmDel: false };
+let db = null, membersCol = null, guildDoc = null, itemsCol = null;
+
+function opt(sel, values, keepFirst = true) {
+  const first = keepFirst ? sel.firstElementChild : null;
+  sel.textContent = ""; if (first) sel.append(first);
+  for (const v of values) { const o = document.createElement("option"); o.value = v; o.textContent = v; sel.append(o); }
+}
+opt($("f-class"), Object.keys(CLASSES)); opt($("f-role"), ROLES);
+opt($("m-class"), Object.keys(CLASSES), false);
+function refreshRankFilter() {
+  const sel = $("f-rank"), keep = sel.value;
+  const used = [...new Set(state.members.map(m => m.rank).filter(Boolean))];
+  const list = [...ranks(), ...used.filter(r => !ranks().includes(r))];
+  opt(sel, list); sel.value = list.includes(keep) ? keep : "";
+}
+
+function allowedClasses() {
+  const f = state.guild.faction;
+  return Object.keys(CLASSES).filter(c => !f || !CLASSES[c].faction || CLASSES[c].faction === f);
+}
+function fillRaces(selected) {
+  const f = state.guild.faction;
+  const base = f ? RACES[f] : [...RACES.alliance, ...RACES.horde];
+  const list = selected && !base.includes(selected) ? [...base, selected] : base; // e.g. Forever's Skyborne races
+  const sel = $("m-race"); sel.textContent = "";
+  const none = document.createElement("option"); none.value = ""; none.textContent = "—"; sel.append(none);
+  for (const r of list) { const o = document.createElement("option"); o.value = r; o.textContent = r; sel.append(o); }
+  sel.value = list.includes(selected) ? selected : "";
+}
+function fillRoles(cls, selected) {
+  const roles = (CLASSES[cls] || {}).roles || ROLES;
+  opt($("m-role"), roles, false);
+  $("m-role").value = roles.includes(selected) ? selected : roles[0];
+}
+$("m-class").addEventListener("change", () => fillRoles($("m-class").value, $("m-role").value));
+
+function notice(text) { const n = $("notice"); n.textContent = text; n.hidden = !text; }
+
+/* ---------- render ---------- */
+function renderGuild() {
+  const g = state.guild;
+  const h = $("guild-name"); h.textContent = g.name || "Votre guilde";
+  const sub = $("guild-sub"); sub.textContent = g.realm ? "Royaume " + g.realm : "Royaume non renseigné";
+  if (g.faction) { const b = document.createElement("span"); b.className = "faction " + g.faction; b.textContent = g.faction === "horde" ? "Horde" : "Alliance"; sub.append(b); }
+  document.title = (g.name ? g.name + " · " : "") + "Registre de guilde";
+}
+
+function renderComp() {
+  const box = $("comp"); box.textContent = "";
+  const ms = state.members;
+  const mains = ms.filter(m => !m.main);
+  const stat = (k, v, small) => { const d = document.createElement("div"); d.className = "stat";
+    const a = document.createElement("div"); a.className = "k"; a.textContent = k;
+    const b = document.createElement("div"); b.className = "v"; b.textContent = v;
+    if (small) { const s = document.createElement("small"); s.textContent = " " + small; b.append(s); }
+    d.append(a, b); box.append(d); };
+  stat("Personnages", ms.length, mains.length !== ms.length ? `dont ${mains.length} mains` : "");
+  stat(`Niveau ${LEVEL_CAP}`, ms.filter(m => m.level >= LEVEL_CAP).length, `/ ${ms.length}`);
+  for (const r of ROLES) stat(r, mains.filter(m => m.role === r).length, "mains");
+
+  const counts = Object.keys(CLASSES).map(c => [c, ms.filter(m => m.class === c).length]).filter(([, n]) => n);
+  const wrap = document.createElement("div"); wrap.className = "classbar-box";
+  const k = document.createElement("div"); k.className = "k"; k.style.cssText = "font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)"; k.textContent = "Répartition par classe";
+  const bar = document.createElement("div"); bar.className = "classbar"; bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", counts.map(([c, n]) => `${c} ${n}`).join(", ") || "Aucun membre");
+  const leg = document.createElement("div"); leg.className = "legend";
+  for (const [c, n] of counts) {
+    const s = document.createElement("span"); s.style.width = (n / ms.length * 100) + "%"; s.style.background = CLASSES[c].color; s.title = `${c} : ${n}`; bar.append(s);
+    const l = document.createElement("span"); l.style.display = "inline-flex"; l.style.alignItems = "center"; l.style.gap = "6px";
+    const dot = document.createElement("i"); dot.className = "cdot"; dot.style.background = CLASSES[c].color;
+    const b = document.createElement("b"); b.textContent = n; l.append(dot, c + " ", b); leg.append(l);
+  }
+  if (!counts.length) { const l = document.createElement("span"); l.textContent = "Les classes apparaîtront ici dès le premier membre."; leg.append(l); }
+  wrap.append(k, bar, leg); box.append(wrap);
+}
+
+const COLS = [
+  { key: "name", label: "Personnage" }, { key: "class", label: "Classe" }, { key: "role", label: "Rôle" },
+  { key: "level", label: "Niv." }, { key: "rank", label: "Rang" }, { key: "prof", label: "Métiers" }, { key: "note", label: "Note" },
+];
+function sortVal(m, key) {
+  if (key === "rank") { const i = ranks().indexOf(m.rank); return (i < 0 ? 999 : i) * 1000 + (LEVEL_CAP - (m.level || 0)); }
+  if (key === "level") return m.level || 0;
+  return (m[key] || "").toString().toLocaleLowerCase("fr");
+}
+
+function renderList() {
+  const box = $("list"); box.textContent = "";
+  const q = $("q").value.trim().toLocaleLowerCase("fr");
+  const fc = $("f-class").value, fr = $("f-role").value, fk = $("f-rank").value, onlyMains = $("f-mains").checked;
+  let rows = state.members.filter(m =>
+    (!fc || m.class === fc) && (!fr || m.role === fr) && (!fk || m.rank === fk) && (!onlyMains || !m.main) &&
+    (!q || [m.name, m.note, m.prof, m.main].some(v => (v || "").toLocaleLowerCase("fr").includes(q))));
+  const { key, dir } = state.sort;
+  rows.sort((a, b) => { const x = sortVal(a, key), y = sortVal(b, key); return (x > y ? 1 : x < y ? -1 : 0) * dir || a.name.localeCompare(b.name, "fr"); });
+  $("count").textContent = state.loaded ? `${rows.length} sur ${state.members.length}` : "";
+
+  if (!state.loaded) { const d = document.createElement("div"); d.className = "empty"; d.textContent = "Chargement du registre…"; box.append(d); return; }
+  if (!state.members.length) {
+    const d = document.createElement("div"); d.className = "empty";
+    const h = document.createElement("h2"); h.textContent = "Le registre est vide";
+    const p = document.createElement("p"); p.style.margin = "0";
+    p.textContent = state.canWrite ? "Ajoutez le premier personnage : nom, classe, rôle et rang. Chaque membre de la guilde qui ouvre ce lien verra la même liste." : "Les officiers n'ont encore inscrit personne.";
+    d.append(h, p);
+    if (state.canWrite) { const b = document.createElement("button"); b.className = "btn primary"; b.type = "button"; b.textContent = "Ajouter un membre"; b.onclick = () => openSheet(null); d.append(b); }
+    box.append(d); return;
+  }
+  if (!rows.length) { const d = document.createElement("div"); d.className = "empty"; d.textContent = "Aucun personnage ne correspond à ces filtres."; box.append(d); return; }
+
+  const tb = document.createElement("div"); tb.className = "table-box";
+  const t = document.createElement("table"); const thead = t.createTHead(); const hr = thead.insertRow();
+  for (const c of COLS) {
+    const th = document.createElement("th"); th.scope = "col";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = c.label;
+    if (key === c.key) { const s = document.createElement("span"); s.className = "dir"; s.textContent = dir > 0 ? "▲" : "▼"; b.append(s); th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending"); }
+    b.onclick = () => { state.sort = { key: c.key, dir: key === c.key ? -dir : 1 }; renderList(); };
+    th.append(b); hr.append(th);
+  }
+  const body = t.createTBody();
+  for (const m of rows) {
+    const tr = body.insertRow(); tr.tabIndex = 0;
+    tr.onclick = () => openArmory(m.id);
+    tr.onkeydown = e => { if (e.key === "Enter") openArmory(m.id); };
+    const c0 = tr.insertCell(); const nm = document.createElement("div"); nm.className = "name";
+    const dot = document.createElement("i"); dot.className = "cdot"; dot.style.background = (CLASSES[m.class] || {}).color || "#999";
+    nm.append(dot, m.name);
+    if (Array.isArray(m.gear)) { const g = document.createElement("span"); g.className = "gear-dot"; g.title = "Équipement relevé"; nm.append(g); }
+    if (m.main) { const a = document.createElement("span"); a.className = "alt"; a.textContent = "reroll de " + m.main; nm.append(a); }
+    c0.append(nm);
+    tr.insertCell().textContent = m.class + (m.race ? " · " + m.race : "");
+    const rc = tr.insertCell(); const rs = document.createElement("span"); rs.className = "role " + m.role; rs.textContent = m.role; rc.append(rs);
+    const lc = tr.insertCell(); lc.className = "lvl" + (m.level >= LEVEL_CAP ? " cap" : ""); lc.textContent = m.level || "—";
+    const rk = tr.insertCell(); rk.className = "rank"; rk.textContent = m.rank || "—";
+    tr.insertCell().textContent = m.prof || "";
+    const nc = tr.insertCell(); nc.className = "note"; nc.textContent = m.note || ""; nc.title = m.note || "";
+  }
+  tb.append(t); box.append(tb);
+}
+
+function render() {
+  refreshRankFilter(); renderGuild(); renderComp(); renderList();
+  if (armoryId && !$("armory").hidden) renderArmory();
+  if (typeof renderRosters === "function" && !$("view-rosters").hidden) renderRosters();
+  if (typeof renderLoot === "function" && !$("view-loot").hidden) renderLoot();
+  $("add").hidden = !state.canWrite || !state.loaded;
+  $("import").hidden = !state.canWrite || !state.loaded;
+  $("edit-guild").hidden = !state.canAdmin || !state.loaded;
+  const dl = $("mains-list"); dl.textContent = "";
+  for (const m of state.members.filter(m => !m.main)) { const o = document.createElement("option"); o.value = m.name; dl.append(o); }
+}
+["q", "f-class", "f-role", "f-rank", "f-mains"].forEach(id => $(id).addEventListener("input", renderList));
+
+/* ---------- member sheet ---------- */
+function openSheet(m) {
+  state.editing = m; state.confirmDel = false;
+  $("sheet-title").textContent = m ? m.name : "Ajouter un membre";
+  const classes = allowedClasses(); opt($("m-class"), classes, false);
+  $("m-name").value = m?.name || "";
+  $("m-class").value = m && classes.includes(m.class) ? m.class : classes[0];
+  fillRoles($("m-class").value, m?.role);
+  $("m-level").value = m?.level ?? LEVEL_CAP;
+  const rc = rankChoices(m?.rank); opt($("m-rank"), rc, false);
+  $("m-rank").value = m?.rank || (rc.includes("Membre") ? "Membre" : rc[rc.length - 1]);
+  fillRaces(m?.race);
+  $("m-main").value = m?.main || ""; $("m-prof").value = m?.prof || ""; $("m-note").value = m?.note || "";
+  $("m-err").textContent = "";
+  const ro = !state.canWrite;
+  for (const el of $("member-form").elements) el.disabled = ro;
+  $("save").hidden = ro; $("cancel").textContent = ro ? "Fermer" : "Annuler";
+  renderDelZone();
+  $("scrim").hidden = false; $("sheet").hidden = false; $("m-name").focus();
+}
+function renderDelZone() {
+  const z = $("del-zone"); z.textContent = "";
+  if (!state.editing || !state.canWrite) return;
+  if (!state.confirmDel) {
+    const b = document.createElement("button"); b.className = "btn danger"; b.type = "button"; b.textContent = "Retirer";
+    b.onclick = () => { state.confirmDel = true; renderDelZone(); }; z.append(b); return;
+  }
+  const c = document.createElement("div"); c.className = "confirm";
+  c.append("Retirer " + state.editing.name + " du registre ?");
+  const y = document.createElement("button"); y.className = "btn danger"; y.type = "button"; y.textContent = "Oui, retirer";
+  y.onclick = removeMember;
+  const n = document.createElement("button"); n.className = "btn"; n.type = "button"; n.textContent = "Garder";
+  n.onclick = () => { state.confirmDel = false; renderDelZone(); };
+  c.append(y, n); z.append(c);
+}
+function closeSheets() { if (importing) return; $("armory").hidden = true; armoryId = null; $("sheet").hidden = true; $("gsheet").hidden = true; $("isheet").hidden = true; $("rhsheet").hidden = true; $("accsheet").hidden = true; $("scrim").hidden = true; state.editing = null; }
+$("close").onclick = $("cancel").onclick = $("gclose").onclick = $("gcancel").onclick = $("iclose").onclick = $("icancel").onclick = $("rhclose").onclick = $("rhcancel").onclick = $("accclose").onclick = $("accdone").onclick = $("scrim").onclick = closeSheets;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("scrim").hidden) closeSheets(); });
+
+function writeError(e, el) {
+  const code = e && e.code;
+  if (code === "invalid_argument") { state.canWrite = false; render(); el.textContent = "Vous pouvez consulter ce registre mais pas le modifier. Seuls les comptes officiers peuvent modifier : demandez à un GM."; }
+  else if (code === "quota_exceeded") el.textContent = "Le registre est plein. Retirez d'anciens personnages pour en ajouter.";
+  else el.textContent = "L'enregistrement n'a pas abouti. Vérifiez votre connexion et réessayez.";
+}
+
+async function saveMember() {
+  const err = $("m-err"); err.textContent = "";
+  const name = cleanName($("m-name").value);
+  if (!validName(name)) { err.textContent = `Le nom doit faire 2 à ${NAME_MAX} caractères : des lettres, avec éventuellement des espaces, apostrophes ou tirets entre les mots.`; $("m-name").focus(); return; }
+  const dup = state.members.find(m => m.name.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr") && m.id !== state.editing?.id);
+  if (dup) { err.textContent = name + " est déjà inscrit."; return; }
+  const level = Math.max(1, Math.min(LEVEL_CAP, parseInt($("m-level").value, 10) || 1));
+  const main = $("m-main").value.trim();
+  if (main && main.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr")) { err.textContent = "Un personnage ne peut pas être son propre reroll."; return; }
+  const body = { name, class: $("m-class").value, role: $("m-role").value, level, rank: $("m-rank").value,
+    race: $("m-race").value, main, prof: $("m-prof").value.trim(), note: $("m-note").value.trim(), updatedAt: new Date().toISOString() };
+  $("save").disabled = true;
+  try {
+    // Keep fields the form does not show (gear, gearAt…).
+    if (state.editing) { const { id, ...kept } = state.editing; await membersCol.doc(id).set({ ...kept, ...body }); }
+    else await membersCol.add(body);
+    closeSheets();
+  } catch (e) { writeError(e, err); }
+  finally { $("save").disabled = false; }
+}
+$("save").onclick = saveMember;
+$("member-form").addEventListener("submit", e => { e.preventDefault(); saveMember(); });
+
+async function removeMember() {
+  try { await membersCol.doc(state.editing.id).delete(); closeSheets(); }
+  catch (e) { writeError(e, $("m-err")); }
+}
+
+$("add").onclick = () => openSheet(null);
+
+/* ---------- armory ---------- */
+// Slot ids follow the game's inventory slots (1-19).
+const SLOT_NAMES = { 1: "Tête", 2: "Cou", 3: "Épaules", 4: "Chemise", 5: "Torse", 6: "Taille", 7: "Jambes", 8: "Pieds", 9: "Poignets", 10: "Mains",
+  11: "Doigt", 12: "Doigt", 13: "Bijou", 14: "Bijou", 15: "Dos", 16: "Main droite", 17: "Main gauche", 18: "À distance", 19: "Tabard" };
+const DOLL = { left: [1, 2, 3, 15, 5, 4, 19, 9], right: [10, 6, 7, 8, 11, 12, 13, 14], weapons: [16, 17, 18] };
+// Two sources: items.json (Battle.net API, published with the page, has icons) and the
+// "items" collection (what the game client told the addon: exact Forever data, icon file id).
+let ITEMS = {}, GAME_ITEMS = {}, itemsLoaded = false, armoryId = null;
+fetch("items.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(j => { ITEMS = j || {}; itemsLoaded = true; if (armoryId) renderArmory(); });
+function itemInfo(id) {
+  const a = ITEMS[id], g = GAME_ITEMS[id];
+  if (!a && !g) return null;
+  // French names come from the API when it has the item; level and quality from the game.
+  return { ...(a || {}), ...(g ? { n: a?.n || g.n, q: g.q, l: g.l || a?.l, st: a?.st || g.st, src: undefined } : {}),
+    i: a?.i || g?.icon || (g && g.ic ? `icons/${g.ic}.jpg` : null) };
+}
+
+// Pure: "19019:2564:0" -> { id, ench, suffix }
+function parseSlot(s) {
+  const m = typeof s === "string" && s.match(/^(\d+):(-?\d+):(-?\d+)$/);
+  return m && m[1] !== "0" ? { id: m[1], ench: Number(m[2]), suffix: Number(m[3]) } : null;
+}
+function avgIlvl(gear) {
+  let sum = 0, n = 0, unknown = 0;
+  gear.forEach((s, i) => { const p = parseSlot(s); if (!p || i + 1 === 4 || i + 1 === 19) return;
+    const it = itemInfo(p.id); if (it && it.l) { sum += it.l; n++; } else unknown++; });
+  return { avg: n ? Math.round(sum / n * 10) / 10 : null, n, unknown };
+}
+function openArmory(id) { armoryId = id; $("scrim").hidden = false; $("armory").hidden = false; renderArmory(); $("a-close").focus(); }
+function renderArmory() {
+  const m = state.members.find(x => x.id === armoryId);
+  if (!m) { closeSheets(); return; }
+  const cls = CLASSES[m.class] || {};
+  $("armory").style.setProperty("--cls", cls.color || "var(--line)");
+  $("a-name").textContent = m.name;
+  const meta = $("a-meta"); meta.textContent = "";
+  for (const t of [`${m.class}${m.race ? " " + m.race : ""}`, `niveau ${m.level || "?"}`, m.role, m.rank].filter(Boolean)) { const s = document.createElement("span"); s.textContent = t; meta.append(s); }
+  $("a-edit").hidden = !state.canWrite;
+  const body = $("a-body"); body.textContent = "";
+
+  // Main / rerolls
+  const alts = state.members.filter(x => x.main && x.main.toLocaleLowerCase("fr") === m.name.toLocaleLowerCase("fr"));
+  const mainOf = m.main && state.members.find(x => x.name.toLocaleLowerCase("fr") === m.main.toLocaleLowerCase("fr"));
+  if (alts.length || m.main) {
+    const row = document.createElement("div"); row.className = "alts";
+    const chip = x => { const b = document.createElement("button"); b.type = "button"; b.className = "chip";
+      const d = document.createElement("i"); d.className = "cdot"; d.style.background = (CLASSES[x.class] || {}).color || "#999";
+      b.append(d, x.name); b.onclick = () => openArmory(x.id); return b; };
+    if (m.main) { row.append("Reroll de"); row.append(mainOf ? chip(mainOf) : Object.assign(document.createElement("span"), { className: "chip", textContent: m.main })); }
+    if (alts.length) { row.append(m.main ? " · Rerolls :" : "Rerolls :"); alts.forEach(a => row.append(chip(a))); }
+    body.append(row);
+  }
+
+  const gear = Array.isArray(m.gear) ? m.gear : null;
+  if (!gear) {
+    const d = document.createElement("div"); d.className = "nogear";
+    const t = document.createElement("strong"); t.style.color = "var(--fg)"; t.textContent = "Équipement pas encore relevé";
+    const p = document.createElement("div");
+    p.append("En jeu, avec l'addon actif, inspectez ", Object.assign(document.createElement("b"), { textContent: m.name }),
+      " (clic droit > Inspecter) ou tapez ", Object.assign(document.createElement("code"), { textContent: "/gexport scan" }),
+      " en groupe avec lui, puis réimportez avec ", Object.assign(document.createElement("code"), { textContent: "/gexport" }), ".");
+    d.append(t, p); body.append(d);
+  } else {
+    const a = avgIlvl(gear);
+    const sum = document.createElement("div"); sum.className = "ilvl-sum";
+    const s1 = document.createElement("span"); s1.append("Niveau d'objet moyen ", Object.assign(document.createElement("b"), { textContent: a.avg ?? "—" }));
+    const when = m.gearAt ? new Date(m.gearAt * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null;
+    const s2 = document.createElement("span");
+    s2.textContent = m.gearSrc === "bnet" ? `Battle.net, à la déconnexion du ${when || "?"}` : (when ? `Relevé en jeu le ${when}` : "Relevé en jeu");
+    sum.append(s1, s2);
+    if (a.unknown && itemsLoaded) { const s3 = document.createElement("span"); s3.textContent = `${a.unknown} objet(s) pas encore décrits`; sum.append(s3); }
+    body.append(sum);
+
+    const slotEl = slot => {
+      const p = parseSlot(gear[slot - 1]);
+      const it = p && itemInfo(p.id);
+      const el = document.createElement("div"); el.className = "slot" + (it ? " q-" + it.q : "");
+      let ic;
+      if (it && it.i) { ic = document.createElement("img"); ic.src = it.i; ic.alt = ""; ic.loading = "lazy"; ic.onerror = () => ic.replaceWith(Object.assign(document.createElement("span"), { className: "ic" })); }
+      else ic = document.createElement("span");
+      ic.className = "ic" + (p ? "" : " empty");
+      const txt = document.createElement("div"); txt.className = "txt";
+      const nm = document.createElement("div"); nm.className = "iname";
+      nm.textContent = p ? (it ? it.n : `Objet n° ${p.id}`) : SLOT_NAMES[slot];
+      const sub = document.createElement("div"); sub.className = "isub";
+      if (p) {
+        sub.append([SLOT_NAMES[slot], it && it.l ? `niv. ${it.l}` : null, it && it.st && it.st !== "Divers" ? it.st : null].filter(Boolean).join(" · "));
+        if (p.suffix) sub.append(" · suffixe aléatoire");
+        if (p.ench) { sub.append(" · "); sub.append(Object.assign(document.createElement("span"), { className: "ench", textContent: "enchanté" })); }
+      } else sub.textContent = "Vide";
+      txt.append(nm, sub); el.append(ic, txt); return el;
+    };
+    const doll = document.createElement("div"); doll.className = "doll";
+    for (const side of ["left", "right"]) { const c = document.createElement("div"); c.className = "col"; DOLL[side].forEach(s => c.append(slotEl(s))); doll.append(c); }
+    const w = document.createElement("div"); w.className = "weapons"; DOLL.weapons.forEach(s => w.append(slotEl(s))); doll.append(w);
+    body.append(doll);
+  }
+  if (m.prof) { const p = document.createElement("div"); p.className = "alts"; p.textContent = "Métiers : " + m.prof; body.append(p); }
+  if (m.note) { const n = document.createElement("div"); n.className = "mnote"; n.textContent = m.note; body.append(n); }
+}
+$("a-close").onclick = closeSheets;
+$("a-edit").onclick = () => { const m = state.members.find(x => x.id === armoryId); $("armory").hidden = true; armoryId = null; if (m) openSheet(m); };
+
+/* ---------- guild sheet ---------- */
+$("edit-guild").onclick = () => {
+  $("g-name").value = state.guild.name || ""; $("g-realm").value = state.guild.realm || ""; $("g-faction").value = state.guild.faction || "";
+  $("g-err").textContent = ""; $("scrim").hidden = false; $("gsheet").hidden = false; $("g-name").focus();
+};
+async function saveGuild() {
+  const body = { name: $("g-name").value.trim(), realm: $("g-realm").value.trim(), faction: $("g-faction").value };
+  $("gsave").disabled = true;
+  try { await guildDoc.set({ ...state.guild, ...body }); closeSheets(); }
+  catch (e) { writeError(e, $("g-err")); }
+  finally { $("gsave").disabled = false; }
+}
+$("gsave").onclick = saveGuild;
+$("guild-form").addEventListener("submit", e => { e.preventDefault(); saveGuild(); });
+
+/* ---------- import from the game ---------- */
+// Pure: text from /gexport -> normalized roster, or throws an Error with a readable message.
+function parseExport(text) {
+  const raw = (text || "").trim();
+  const m = raw.match(/^GREX(\d+):([\s\S]*)$/);
+  if (!m) throw new Error("Ce texte ne vient pas de /gexport. Il doit commencer par « GREX1: ».");
+  if (m[1] !== "1") throw new Error("Cette version de l'addon est plus récente que la page. Mettez la page à jour.");
+  let d; try { d = JSON.parse(m[2]); } catch { throw new Error("Le texte est incomplet. Recopiez-le en entier avec « Tout sélectionner » puis Ctrl+C."); }
+  if (!d || !Array.isArray(d.m)) throw new Error("Le texte ne contient pas de liste de membres.");
+  const str = (v, n) => (typeof v === "string" ? v : "").trim().slice(0, n);
+  const ranksIn = Array.isArray(d.ranks) ? d.ranks.map(r => str(r, 30)).filter(Boolean).slice(0, 10) : [];
+  const out = { guild: str(d.g, 24), realm: str(d.realm, 40), faction: ["alliance", "horde"].includes(d.faction) ? d.faction : "",
+    ranks: [...new Set(ranksIn)], at: str(d.at, 30), members: [], skipped: [] };
+  const QUALITY = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"];
+  out.items = {};
+  if (d.it && typeof d.it === "object" && !Array.isArray(d.it)) {
+    for (const [id, v] of Object.entries(d.it).slice(0, 5000)) {
+      if (!/^\d{1,7}$/.test(id) || !Array.isArray(v)) continue;
+      const n = str(v[0], 80); if (!n) continue;
+      out.items[id] = { n, q: QUALITY[Number(v[1])] || "COMMON", l: Math.max(0, Math.round(Number(v[2])) || 0),
+        r: Math.max(0, Math.round(Number(v[3])) || 0), st: str(v[4], 40), loc: str(v[5], 30), ic: Math.max(0, Math.round(Number(v[6])) || 0) };
+      // Optional 8th field: the icon itself (the page cannot load images from Blizzard's servers).
+      if (typeof v[7] === "string" && v[7].length < 60000 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v[7])) out.items[id].icon = v[7];
+    }
+  }
+  out.src = d.src === "bnet" ? "bnet" : "addon";
+  const seen = new Set();
+  for (const x of d.m.slice(0, 1000)) {
+    const name = cleanName(x && x.n);
+    const cls = CLASS_FILES[x && x.c];
+    if (!validName(name) || !cls) { out.skipped.push(`${name.slice(0, NAME_MAX) || "?"}${cls ? "" : " (classe " + (str(x && x.c, 20) || "?") + ")"}`); continue; }
+    const key = name.toLocaleLowerCase("fr");
+    if (seen.has(key)) continue; seen.add(key);
+    const level = Math.max(1, Math.min(LEVEL_CAP, Math.round(Number(x.l)) || 1));
+    const rank = str(x.rn, 30) || ranksIn[Number(x.r)] || "";
+    const member = { name, class: cls, level, rank, pn: str(x.pn, 200), on: str(x.on, 200), race: str(x.race, 30) };
+    if (Array.isArray(x.g) && x.g.length === 19) {
+      member.gear = x.g.map(s => (typeof s === "string" && /^\d{1,7}:-?\d{1,7}:-?\d{1,7}$/.test(s) ? s : ""));
+      member.gearAt = Math.max(0, Math.round(Number(x.gt)) || 0);
+      member.gearSrc = out.src;
+    }
+    out.members.push(member);
+  }
+  return out;
+}
+// Pure: guesses for members the page has never seen. Notes are free text written by officers.
+function guessRole(cls, notes) {
+  const t = notes.toLocaleLowerCase("fr");
+  const roles = CLASSES[cls].roles;
+  if (/\btank|\bmt\b|\bot\b/.test(t) && roles.includes("Tank")) return "Tank";
+  if (/\bheal|\bsoin|\bhealer/.test(t) && roles.includes("Soins")) return "Soins";
+  if (/\bdps\b|\bdd\b/.test(t)) return "DPS";
+  return cls === "Prêtre" ? "Soins" : "DPS";
+}
+function guessMain(notes, names) {
+  // Names can hold spaces, so match the longest known name right after the keyword.
+  const m = notes.match(/(?:alt|reroll|main)\s*(?:(?:de|of)\s+|[:\-]\s*)?(.+)/iu);
+  if (!m) return "";
+  const rest = m[1].toLocaleLowerCase("fr");
+  const hits = names.filter(n => { const k = n.toLocaleLowerCase("fr"); return rest.startsWith(k) && !/[\p{L}]/u.test(rest.charAt(k.length)); });
+  return hits.sort((a, b) => b.length - a.length)[0] || "";
+}
+// Pure: what an import would change, without writing anything.
+function planImport(parsed, existing, knownItems = {}) {
+  const byName = new Map(existing.map(m => [m.name.toLocaleLowerCase("fr"), m]));
+  const inGame = new Set(parsed.members.map(m => m.name.toLocaleLowerCase("fr")));
+  const allNames = parsed.members.map(m => m.name);
+  const adds = [], updates = [];
+  let unchanged = 0;
+  for (const g of parsed.members) {
+    const cur = byName.get(g.name.toLocaleLowerCase("fr"));
+    const notes = [g.pn, g.on].filter(Boolean).join(" ");
+    if (!cur) {
+      adds.push({ name: g.name, class: g.class, role: guessRole(g.class, notes), level: g.level, rank: g.rank,
+        race: g.race || "", main: guessMain(notes, allNames.filter(n => n !== g.name)), prof: "", note: g.pn,
+        ...(g.gear ? { gear: g.gear, gearAt: g.gearAt, gearSrc: g.gearSrc } : {}) });
+      continue;
+    }
+    const patch = {};
+    if (cur.class !== g.class) patch.class = g.class;
+    if ((cur.level || 0) !== g.level) patch.level = g.level;
+    if (g.rank && cur.rank !== g.rank) patch.rank = g.rank;
+    if (patch.class && !CLASSES[g.class].roles.includes(cur.role)) patch.role = guessRole(g.class, notes);
+    // Keep the most recent gear: an officer's older export never overwrites a newer inspection.
+    if (g.gear && g.gearAt > (cur.gearAt || 0)) { patch.gear = g.gear; patch.gearAt = g.gearAt; patch.gearSrc = g.gearSrc; }
+    if (g.race && cur.race !== g.race) patch.race = g.race;
+    if (Object.keys(patch).length) updates.push({ id: cur.id, name: cur.name, patch }); else unchanged++;
+  }
+  const missing = existing.filter(m => !inGame.has(m.name.toLocaleLowerCase("fr")));
+  // An item is rewritten only when something changed, or when the import brings an icon it lacked.
+  const same = (a, b) => a && ["n", "q", "l", "r", "st", "loc"].every(k => a[k] === b[k]) && (!b.icon || a.icon === b.icon);
+  const items = Object.entries(parsed.items || {}).filter(([id, v]) => !same(knownItems[id], v)).map(([id, v]) => ({ id, ...v }));
+  return { adds, updates, unchanged, missing, items };
+}
+
+let importing = false, importPlan = null, importParsed = null;
+$("import").onclick = () => {
+  $("i-text").value = ""; $("i-text").placeholder = "GREX1:{…}"; $("i-file").value = ""; importFileText = "";
+  $("i-preview").textContent = ""; $("i-err").textContent = "";
+  $("i-prune-row").hidden = true; $("i-prune").checked = false; $("iapply").disabled = true; importPlan = null;
+  $("scrim").hidden = false; $("isheet").hidden = false; $("i-text").focus();
+};
+function previewImport() {
+  const box = $("i-preview"); box.textContent = ""; $("i-err").textContent = ""; importPlan = null; $("iapply").disabled = true; $("i-prune-row").hidden = true;
+  const raw = importFileText || $("i-text").value;
+  if (!raw.trim()) return;
+  try { importParsed = parseExport(raw); }
+  catch (e) { $("i-err").textContent = e.message; return; }
+  importPlan = planImport(importParsed, state.members, GAME_ITEMS);
+  const p = importPlan;
+  const line = (label, n, list) => {
+    const d = document.createElement("div");
+    const l = document.createElement("div"); l.className = "line";
+    const s = document.createElement("span"); s.textContent = label; const b = document.createElement("b"); b.textContent = n;
+    l.append(s, b); d.append(l);
+    if (list && list.length) { const det = document.createElement("details"); const sm = document.createElement("summary"); sm.textContent = "Voir la liste";
+      const ul = document.createElement("ul"); for (const t of list.slice(0, 200)) { const li = document.createElement("li"); li.textContent = t; ul.append(li); }
+      det.append(sm, ul); d.append(det); }
+    box.append(d);
+  };
+  const head = document.createElement("div"); head.style.cssText = "font-size:14px";
+  head.textContent = `${importParsed.guild || "Guilde"}${importParsed.realm ? " · " + importParsed.realm : ""} — ${importParsed.members.length} personnages dans le jeu`;
+  box.append(head);
+  line("Nouveaux personnages", p.adds.length, p.adds.map(a => `${a.name} · ${a.class} ${a.level} · ${a.role}${a.main ? " · reroll de " + a.main : ""}`));
+  const fr = { class: "classe", level: "niveau", rank: "rang", role: "rôle", race: "race" };
+  line("Mis à jour (classe, niveau, rang, équipement)", p.updates.length, p.updates.map(u => `${u.name} : ` +
+    Object.entries(u.patch).filter(([k]) => fr[k]).map(([k, v]) => `${fr[k]} → ${v}`).concat(u.patch.gear ? ["équipement"] : []).join(", ")));
+  const gearCount = importParsed.members.filter(x => x.gear).length;
+  if (gearCount) line("Équipements relevés dans l'export", gearCount);
+  if (p.items.length) line("Objets décrits par le jeu (nouveaux ou modifiés)", p.items.length);
+  line("Déjà à jour", p.unchanged);
+  if (importParsed.skipped.length) { const w = document.createElement("p"); w.className = "warn"; w.style.margin = "0";
+    w.textContent = `${importParsed.skipped.length} ignoré(s), nom ou classe non reconnus : ${importParsed.skipped.slice(0, 10).join(", ")}`; box.append(w); }
+  if (p.missing.length) {
+    $("i-prune-label").textContent = `Retirer ${p.missing.length} personnage(s) qui ne sont plus dans la guilde : ${p.missing.slice(0, 8).map(m => m.name).join(", ")}${p.missing.length > 8 ? "…" : ""}`;
+    $("i-prune-row").hidden = false;
+  }
+  if (importParsed.ranks.length && !state.canAdmin) { const w = document.createElement("p"); w.style.cssText = "margin:0;font-size:13px;color:var(--muted)";
+    w.textContent = "Les noms de rangs et la faction ne seront mis à jour que par un éditeur de la page."; box.append(w); }
+  $("iapply").disabled = !(p.adds.length || p.updates.length || p.missing.length || p.items.length || (state.canAdmin && importParsed.ranks.length));
+}
+// A Battle.net import file can be a few megabytes: read it without putting it in the text box.
+let importFileText = "";
+$("i-file").addEventListener("change", () => {
+  const f = $("i-file").files[0];
+  importFileText = ""; $("i-err").textContent = "";
+  if (!f) { previewImport(); return; }
+  if (f.size > 30 * 1024 * 1024) { $("i-err").textContent = "Ce fichier dépasse 30 Mo. Relancez sync_guild.py avec --no-icons."; return; }
+  const r = new FileReader();
+  r.onload = () => { importFileText = String(r.result || ""); $("i-text").value = ""; $("i-text").placeholder = `Fichier chargé : ${f.name} (${Math.round(f.size / 1024)} Ko)`; previewImport(); };
+  r.onerror = () => { $("i-err").textContent = "Le fichier n'a pas pu être lu. Choisissez-le à nouveau."; };
+  r.readAsText(f, "utf-8");
+});
+let previewTimer; $("i-text").addEventListener("input", () => { importFileText = ""; $("i-file").value = ""; clearTimeout(previewTimer); previewTimer = setTimeout(previewImport, 250); });
+$("i-text").addEventListener("paste", () => setTimeout(previewImport, 0));
+
+async function applyImport() {
+  if (!importPlan) return;
+  const p = importPlan, prune = $("i-prune").checked && !$("i-prune-row").hidden;
+  const err = $("i-err"); err.textContent = "";
+  importing = true; $("iapply").disabled = true; $("icancel").disabled = true;
+  const total = p.items.length + p.adds.length + p.updates.length + (prune ? p.missing.length : 0);
+  let done = 0; const now = new Date().toISOString();
+  const tick = () => { $("iapply").textContent = `Import… ${done}/${total}`; };
+  try {
+    if (state.canAdmin) {
+      const g = { ...state.guild };
+      if (importParsed.ranks.length) g.ranks = importParsed.ranks;
+      if (!g.name && importParsed.guild) g.name = importParsed.guild;
+      if (!g.realm && importParsed.realm) g.realm = importParsed.realm;
+      if (!g.faction && importParsed.faction) g.faction = importParsed.faction;
+      await guildDoc.set(g);
+    }
+    tick();
+    // Items are independent documents: write a few at a time.
+    const queue = [...p.items];
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (queue.length) { const { id, ...v } = queue.shift(); await itemsCol.doc(id).set(v); done++; tick(); }
+    }));
+    for (const a of p.adds) { await membersCol.add({ ...a, updatedAt: now }); done++; tick(); }
+    for (const u of p.updates) { await membersCol.doc(u.id).update({ ...u.patch, updatedAt: now }); done++; tick(); }
+    if (prune) for (const m of p.missing) { await membersCol.doc(m.id).delete(); done++; tick(); }
+    importing = false; closeSheets();
+    notice(`Import terminé : ${p.adds.length} ajouté(s), ${p.updates.length} mis à jour${prune ? `, ${p.missing.length} retiré(s)` : ""}.`);
+    setTimeout(() => notice(""), 6000);
+  } catch (e) {
+    writeError(e, err);
+    if (done) err.textContent += ` ${done} sur ${total} modifications ont été enregistrées ; relancez l'import pour terminer.`;
+  } finally {
+    importing = false; $("icancel").disabled = false; $("iapply").textContent = "Appliquer l'import";
+    if (!$("isheet").hidden) previewImport();
+  }
+}
+$("iapply").onclick = applyImport;
+$("import-form").addEventListener("submit", e => { e.preventDefault(); applyImport(); });
+
+/* ---------- raid rosters ---------- */
+// rosters/{id} = { name, size, slots: [40 member ids or ""], bench: [member ids], updatedAt }
+// Slot i belongs to group floor(i / 5) + 1.
+const MAX_SLOTS = 40, SIZES = [10, 20, 25, 40];
+let rostersCol = null, rosters = [], rosterId = null, picked = null, rDelConfirm = false;
+try { rosterId = localStorage.getItem("rb-current") || null; } catch {}
+
+const VIEWS = ["registre", "rosters", "loot"];
+function view() { const h = location.hash.slice(1); return VIEWS.includes(h) ? h : "registre"; }
+function applyView() {
+  const v = view();
+  for (const k of VIEWS) {
+    $("view-" + k).hidden = k !== v;
+    if (k === v) $("tab-" + k).setAttribute("aria-current", "page"); else $("tab-" + k).removeAttribute("aria-current");
+  }
+  if (v === "rosters") renderRosters();
+  if (v === "loot" && typeof renderLoot === "function") renderLoot();
+}
+window.addEventListener("hashchange", applyView);
+
+const memberById = id => state.members.find(m => m.id === id);
+function currentRoster() { return rosters.find(r => r.id === rosterId) || null; }
+function normRoster(r) {
+  const slots = Array.from({ length: MAX_SLOTS }, (_, i) => (Array.isArray(r.slots) && typeof r.slots[i] === "string") ? r.slots[i] : "");
+  return { ...r, size: SIZES.includes(r.size) ? r.size : 40, slots, bench: Array.isArray(r.bench) ? r.bench.filter(x => typeof x === "string") : [] };
+}
+
+// Pure: move a member to a target ({slot: i} | {bench: true} | {pool: true}); a displaced member
+// takes the mover's old place (swap), or goes to the bench when the mover came from the pool.
+function moveInRoster(r, memberId, target) {
+  const slots = [...r.slots], bench = r.bench.filter(x => x !== memberId);
+  const from = slots.indexOf(memberId);
+  if (from >= 0) slots[from] = "";
+  if (target.slot !== undefined) {
+    const displaced = slots[target.slot];
+    slots[target.slot] = memberId;
+    if (displaced && displaced !== memberId) { if (from >= 0) slots[from] = displaced; else bench.push(displaced); }
+  } else if (target.bench) bench.push(memberId);
+  return { ...r, slots, bench };
+}
+function resizeRoster(r, size) {
+  const slots = [...r.slots], bench = [...r.bench];
+  for (let i = size; i < MAX_SLOTS; i++) if (slots[i]) { bench.push(slots[i]); slots[i] = ""; }
+  return { ...r, size, slots, bench };
+}
+
+async function saveRoster(r) {
+  const { id, ...body } = r;
+  rosters = rosters.map(x => x.id === id ? r : x); renderRosters(); // optimistic
+  try { await rostersCol.doc(id).set({ ...body, updatedAt: new Date().toISOString() }); }
+  catch (e) { notice(e && e.code === "invalid_argument" ? "Vous ne pouvez pas modifier les rosters : il faut un compte officier, à demander à un GM." : "Le roster n'a pas été enregistré. Réessayez."); }
+}
+function act(memberId, target) {
+  const r = currentRoster(); if (!r || !state.canWrite) return;
+  picked = null; saveRoster(moveInRoster(r, memberId, target));
+}
+
+function chip(m, { removable = false } = {}) {
+  const el = document.createElement("div");
+  el.className = "pchip" + (state.canWrite ? "" : " ro");
+  el.style.setProperty("--cls", (CLASSES[m.class] || {}).color || "var(--line)");
+  el.dataset.id = m.id;
+  const n = document.createElement("span"); n.className = "pn"; n.textContent = m.name; n.title = `${m.name} · ${m.class} ${m.level || ""}`;
+  const role = document.createElement("span"); role.className = "pr"; role.textContent = m.role || "";
+  el.append(n, role);
+  if (Array.isArray(m.gear)) { const a = avgIlvl(m.gear); if (a.avg) { const i = document.createElement("span"); i.className = "pi"; i.textContent = Math.round(a.avg); i.title = "Niveau d'objet moyen"; el.append(i); } }
+  if (state.canWrite) {
+    el.draggable = true; el.tabIndex = 0; el.setAttribute("role", "button");
+    el.setAttribute("aria-pressed", picked === m.id ? "true" : "false");
+    el.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", m.id); e.dataTransfer.effectAllowed = "move"; });
+    // Touch and keyboard: pick a member, then pick a slot.
+    const pick = e => { e.stopPropagation(); picked = picked === m.id ? null : m.id; renderRosters(); };
+    el.addEventListener("click", pick);
+    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
+    if (removable) {
+      const x = document.createElement("button"); x.type = "button"; x.className = "px"; x.textContent = "×"; x.setAttribute("aria-label", `Retirer ${m.name} du roster`);
+      x.addEventListener("click", e => { e.stopPropagation(); act(m.id, { pool: true }); });
+      el.append(x);
+    }
+  }
+  return el;
+}
+function dropTarget(el, target) {
+  if (!state.canWrite) return;
+  el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("over"); });
+  el.addEventListener("dragleave", () => el.classList.remove("over"));
+  el.addEventListener("drop", e => { e.preventDefault(); el.classList.remove("over"); const id = e.dataTransfer.getData("text/plain"); if (id) act(id, target); });
+  el.addEventListener("click", () => { if (picked) act(picked, target); });
+}
+
+function renderRosters() {
+  if ($("view-rosters").hidden) return;
+  $("r-new").hidden = $("r-rh").hidden = !state.canWrite || !rostersCol;
+  // Sidebar
+  const list = $("r-list"); list.textContent = "";
+  const sorted = [...rosters].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  if (!rosterId && sorted[0]) rosterId = sorted[0].id;
+  for (const r of sorted) {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-current", r.id === rosterId ? "true" : "false");
+    const n = document.createElement("span"); n.className = "n"; n.textContent = r.name || "Sans nom";
+    const s = document.createElement("span"); s.className = "s"; s.textContent = `${r.slots.slice(0, r.size).filter(Boolean).length}/${r.size}${r.bench.length ? ` · ${r.bench.length} remplaçant(s)` : ""}`;
+    b.append(n, s); b.onclick = () => { rosterId = r.id; rDelConfirm = false; picked = null; try { localStorage.setItem("rb-current", r.id); } catch {} renderRosters(); };
+    list.append(b);
+  }
+  if (!sorted.length) { const p = document.createElement("p"); p.className = "rb-hint"; p.textContent = "Aucun roster pour l'instant."; list.append(p); }
+
+  const main = $("r-main"); main.textContent = "";
+  const r = currentRoster();
+  if (!r) {
+    const d = document.createElement("div"); d.className = "rb-empty";
+    const h = document.createElement("h2"); h.textContent = rostersCol ? "Composez votre premier raid" : "Rosters indisponibles";
+    const p = document.createElement("p"); p.style.margin = "0";
+    p.textContent = !rostersCol ? "Connectez-vous avec Discord pour voir les rosters." : state.canWrite ? "Créez un roster, puis glissez les membres de la colonne de droite dans les groupes." : "Les officiers n'ont pas encore préparé de roster.";
+    d.append(h, p);
+    if (state.canWrite && rostersCol) { const row = document.createElement("div"); row.className = "rh-open";
+      const b = document.createElement("button"); b.className = "btn primary"; b.type = "button"; b.textContent = "Nouveau roster"; b.onclick = newRoster;
+      const h2 = document.createElement("button"); h2.className = "btn"; h2.type = "button"; h2.textContent = "Importer depuis Raid-Helper"; h2.onclick = openRaidHelper;
+      row.append(b, h2); d.append(row); }
+    main.append(d); renderPool(null); return;
+  }
+
+  // Header: name, size, tools
+  const head = document.createElement("div"); head.className = "rb-head";
+  const title = document.createElement("input"); title.className = "title"; title.id = "r-title"; title.value = r.name || ""; title.maxLength = 40; title.setAttribute("aria-label", "Nom du roster");
+  title.readOnly = !state.canWrite;
+  title.addEventListener("change", () => { const v = title.value.trim().slice(0, 40) || "Sans nom"; if (v !== r.name) saveRoster({ ...r, name: v }); });
+  const size = document.createElement("select"); size.id = "r-size"; size.setAttribute("aria-label", "Taille du raid"); size.disabled = !state.canWrite;
+  for (const s of SIZES) { const o = document.createElement("option"); o.value = s; o.textContent = `${s} joueurs`; size.append(o); }
+  size.value = r.size; size.onchange = () => saveRoster(resizeRoster(r, Number(size.value)));
+  head.append(title, size);
+  if (state.canWrite) {
+    const tools = document.createElement("div"); tools.className = "rb-tools";
+    const dup = document.createElement("button"); dup.className = "btn"; dup.type = "button"; dup.textContent = "Dupliquer";
+    dup.onclick = async () => { const { id, ...body } = r; const ref = await rostersCol.add({ ...body, name: (r.name || "Roster") + " (copie)", updatedAt: new Date().toISOString() }); rosterId = ref.id; };
+    const clr = document.createElement("button"); clr.className = "btn"; clr.type = "button"; clr.textContent = "Vider";
+    clr.onclick = () => saveRoster({ ...r, slots: Array(MAX_SLOTS).fill(""), bench: [] });
+    tools.append(dup, clr);
+    if (!rDelConfirm) { const del = document.createElement("button"); del.className = "btn danger"; del.type = "button"; del.textContent = "Supprimer"; del.onclick = () => { rDelConfirm = true; renderRosters(); }; tools.append(del); }
+    else {
+      const c = document.createElement("span"); c.className = "confirm"; c.append(`Supprimer « ${r.name} » ?`);
+      const y = document.createElement("button"); y.className = "btn danger"; y.type = "button"; y.textContent = "Oui, supprimer";
+      y.onclick = async () => { rDelConfirm = false; const id = r.id; rosterId = null; rosters = rosters.filter(x => x.id !== id); renderRosters(); try { await rostersCol.doc(id).delete(); } catch { notice("La suppression n'a pas abouti."); } };
+      const n = document.createElement("button"); n.className = "btn"; n.type = "button"; n.textContent = "Garder"; n.onclick = () => { rDelConfirm = false; renderRosters(); };
+      c.append(y, n); tools.append(c);
+    }
+    head.append(tools);
+  }
+  main.append(head);
+
+  // Composition of the placed players (bench excluded)
+  const placed = r.slots.slice(0, r.size).filter(Boolean).map(memberById).filter(Boolean);
+  const sum = document.createElement("div"); sum.className = "rb-sum";
+  const pill = (label, val, warn) => { const p = document.createElement("span"); p.className = "pill" + (warn ? " warn" : ""); p.append(label + " "); p.append(Object.assign(document.createElement("b"), { textContent: val })); sum.append(p); };
+  pill("Joueurs", `${placed.length}/${r.size}`);
+  const cnt = role => placed.filter(m => m.role === role).length;
+  pill("Tanks", cnt("Tank"), placed.length >= 10 && cnt("Tank") < 2);
+  pill("Soins", cnt("Soins"), placed.length >= 10 && cnt("Soins") < Math.ceil(placed.length / 5));
+  pill("DPS", cnt("DPS"));
+  const ilvls = placed.map(m => Array.isArray(m.gear) ? avgIlvl(m.gear).avg : null).filter(Boolean);
+  if (ilvls.length) pill("iLvl moyen", (ilvls.reduce((a, b) => a + b, 0) / ilvls.length).toFixed(1));
+  const low = placed.filter(m => (m.level || 0) < LEVEL_CAP).length; if (low) pill(`Sous le niv. ${LEVEL_CAP}`, low, true);
+  main.append(sum);
+  const cls = document.createElement("div"); cls.className = "rb-classes";
+  for (const c of Object.keys(CLASSES)) { const n = placed.filter(m => m.class === c).length; if (!n) continue;
+    const s = document.createElement("span"); const d = document.createElement("i"); d.className = "cdot"; d.style.background = CLASSES[c].color;
+    s.append(d, c + " ", Object.assign(document.createElement("b"), { textContent: n })); cls.append(s); }
+  if (placed.length) main.append(cls);
+  if (picked) { const h = document.createElement("p"); h.className = "rb-hint"; h.textContent = `${memberById(picked)?.name || ""} sélectionné : touchez une place, les remplaçants, ou la liste des membres pour le retirer.`; main.append(h); }
+
+  // Groups of 5
+  const groups = document.createElement("div"); groups.className = "rb-groups";
+  for (let g = 0; g < r.size / 5; g++) {
+    const box = document.createElement("div"); box.className = "rb-group";
+    const h = document.createElement("h3"); h.textContent = `Groupe ${g + 1}`; box.append(h);
+    for (let s = 0; s < 5; s++) {
+      const i = g * 5 + s, m = r.slots[i] && memberById(r.slots[i]);
+      const slot = document.createElement("div"); slot.className = "slot-r" + (m ? "" : " empty");
+      if (m) slot.append(chip(m, { removable: true }));
+      else slot.textContent = r.slots[i] ? "Membre parti" : (state.canWrite ? "Place libre" : "—");
+      dropTarget(slot, { slot: i });
+      box.append(slot);
+    }
+    groups.append(box);
+  }
+  main.append(groups);
+
+  // Bench
+  const bench = document.createElement("div"); bench.className = "rb-bench";
+  const bh = document.createElement("h3"); bh.textContent = `Remplaçants (${r.bench.length})`;
+  const bz = document.createElement("div"); bz.className = "rb-chips dropzone";
+  r.bench.map(memberById).filter(Boolean).forEach(m => bz.append(chip(m, { removable: true })));
+  if (!r.bench.length) { const p = document.createElement("span"); p.className = "rb-hint"; p.textContent = state.canWrite ? "Glissez ici les joueurs en attente." : "Aucun."; bz.append(p); }
+  dropTarget(bz, { bench: true });
+  bench.append(bh, bz); main.append(bench);
+  renderPool(r);
+}
+
+function renderPool(r) {
+  const used = new Set(r ? [...r.slots.slice(0, r.size), ...r.bench].filter(Boolean) : []);
+  const q = $("p-q").value.trim().toLocaleLowerCase("fr"), role = $("p-role").value, only60 = $("p-60").checked, mains = $("p-mains").checked;
+  const pool = state.members.filter(m => !used.has(m.id) && (!role || m.role === role) && (!only60 || (m.level || 0) >= LEVEL_CAP) && (!mains || !m.main) &&
+    (!q || [m.name, m.class, m.main].some(v => (v || "").toLocaleLowerCase("fr").includes(q))));
+  const order = { Tank: 0, Soins: 1, DPS: 2 };
+  pool.sort((a, b) => (order[a.role] ?? 3) - (order[b.role] ?? 3) || a.class.localeCompare(b.class, "fr") || a.name.localeCompare(b.name, "fr"));
+  const box = $("p-list"); box.textContent = "";
+  pool.forEach(m => box.append(chip(m)));
+  if (!pool.length) { const p = document.createElement("span"); p.className = "rb-hint"; p.textContent = used.size ? "Tous les membres filtrés sont placés." : "Aucun membre ne correspond."; box.append(p); }
+  $("p-hint").textContent = !r ? "" : state.canWrite ? `${pool.length} disponible(s). Glissez un nom dans un groupe, ou touchez-le puis touchez une place.` : `${pool.length} non placé(s).`;
+}
+// The pool is also a drop zone: dropping there removes from the roster.
+(() => {
+  const z = $("p-list");
+  z.addEventListener("dragover", e => { if (state.canWrite) { e.preventDefault(); z.classList.add("over"); } });
+  z.addEventListener("dragleave", () => z.classList.remove("over"));
+  z.addEventListener("drop", e => { e.preventDefault(); z.classList.remove("over"); const id = e.dataTransfer.getData("text/plain"); if (id) act(id, { pool: true }); });
+  z.addEventListener("click", () => { if (picked && currentRoster() && [...currentRoster().slots, ...currentRoster().bench].includes(picked)) act(picked, { pool: true }); });
+})();
+["p-q", "p-role", "p-60", "p-mains"].forEach(id => $(id).addEventListener("input", () => renderPool(currentRoster())));
+
+async function newRoster() {
+  if (!rostersCol) return;
+  try {
+    const ref = await rostersCol.add({ name: `Raid ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`, size: 40,
+      slots: Array(MAX_SLOTS).fill(""), bench: [], updatedAt: new Date().toISOString() });
+    rosterId = ref.id; try { localStorage.setItem("rb-current", ref.id); } catch {}
+    renderRosters(); setTimeout(() => $("r-title")?.select(), 50);
+  } catch (e) { notice(e && e.code === "invalid_argument" ? "Vous ne pouvez pas créer de roster : il faut un compte officier, à demander à un GM." : "Le roster n'a pas été créé. Réessayez."); }
+}
+$("r-new").onclick = newRoster;
+
+/* ---------- Raid-Helper import ---------- */
+// GET https://raid-helper.xyz/api/v4/events/{id} (public, no key). Fields used, as observed on a real event:
+// title, startTime (unix s), signUps[]: { userId, name (Discord name), className, specName, roleName, status, position }.
+// className is a WoW class, or "Tank" (class given by the spec), or Absence / Tentative / Late / Bench.
+const RH_CLASS = { Warrior: "Guerrier", Paladin: "Paladin", Hunter: "Chasseur", Rogue: "Voleur", Priest: "Prêtre", Shaman: "Chaman", Mage: "Mage", Warlock: "Démoniste", Druid: "Druide" };
+const RH_SPEC = { Arms: "Guerrier", Fury: "Guerrier", Protection: "Guerrier", Protection1: "Paladin", Holy1: "Paladin", Retribution: "Paladin",
+  Guardian: "Druide", Balance: "Druide", Feral: "Druide", Restoration: "Druide", Dreamstate: "Druide",
+  Discipline: "Prêtre", Holy: "Prêtre", Shadow: "Prêtre", Smite: "Prêtre", Assassination: "Voleur", Combat: "Voleur", Subtlety: "Voleur",
+  Beastmastery: "Chasseur", Marksmanship: "Chasseur", Survival: "Chasseur", Arcane: "Mage", Fire: "Mage", Frost: "Mage",
+  Affliction: "Démoniste", Demonology: "Démoniste", Destruction: "Démoniste", Elemental: "Chaman", Enhancement: "Chaman", Restoration1: "Chaman" };
+const RH_ROLE = { Tanks: "Tank", Healers: "Soins", Melee: "DPS", Ranged: "DPS", Dps: "DPS" };
+const RH_BENCH = new Set(["Tentative", "Late", "Bench"]);
+const rhId = s => { const all = String(s || "").match(/\d{17,20}/g); return all ? all[all.length - 1] : null; };
+const rhApi = id => `https://raid-helper.xyz/api/v4/events/${id}`;
+const fold = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+function parseRaidHelper(text) {
+  let d;
+  try { d = JSON.parse(String(text).trim()); } catch { throw new Error("Ce texte n'est pas la réponse de Raid-Helper. Ouvrez les inscriptions, Ctrl+A, Ctrl+C, puis collez ici."); }
+  if (d && d.status === "failed") throw new Error(`Raid-Helper répond : ${d.reason || "erreur"}. Vérifiez le lien de l'événement.`);
+  if (!d || !Array.isArray(d.signUps)) throw new Error("Aucune inscription dans ce texte : il manque la liste « signUps ».");
+  const signups = d.signUps.slice(0, 200).map(s => {
+    const cn = String(s.className || ""), spec = String(s.specName || "");
+    const cls = RH_CLASS[cn] || RH_SPEC[spec] || "";
+    const kind = cn === "Absence" ? "absent" : (RH_BENCH.has(cn) || (s.status && s.status !== "primary")) ? "bench" : "raid";
+    return { userId: String(s.userId || ""), name: String(s.name || "").slice(0, 40), cls, spec: spec === "None" ? "" : spec.replace(/1$/, ""),
+      role: RH_ROLE[s.roleName] || "", kind, tag: RH_BENCH.has(cn) ? cn : "", pos: Number(s.position) || 0 };
+  }).sort((a, b) => a.pos - b.pos);
+  return { id: String(d.id || ""), title: String(d.displayTitle || d.title || "Raid").slice(0, 60), start: Number(d.startTime) || 0, signups };
+}
+
+// Score of a guild member for one sign-up: remembered Discord id, then name or note, then class.
+function rhScore(s, m) {
+  const n = fold(s.name); let sc = 0;
+  if (s.userId && m.discordId === s.userId) sc = 100;
+  else if (n) {
+    const keys = [fold(m.note), fold(m.name.split(" ")[0]), fold(m.name)].filter(Boolean);
+    if (keys.includes(n)) sc = 80;
+    else if (n.length >= 3 && keys.some(k => k.startsWith(n) || (k.length >= 3 && n.startsWith(k)))) sc = 50;
+    else if (n.length >= 4 && keys.some(k => lev(n, k) <= (n.length >= 6 ? 2 : 1))) sc = 40;
+  }
+  if (!sc) return 0;
+  if (s.cls) sc += m.class === s.cls ? 30 : -40;
+  if ((m.level || 0) >= LEVEL_CAP) sc += 5;
+  if (!m.main) sc += 2;
+  if (Array.isArray(m.gear)) sc += (avgIlvl(m.gear).avg || 0) / 1000; // tie-break: better geared character
+  return sc;
+}
+// Greedy one-to-one assignment, best scores first.
+function matchSignups(signups, members) {
+  const pairs = [];
+  signups.forEach((s, i) => { if (s.kind !== "absent") for (const m of members) { const sc = rhScore(s, m); if (sc >= 30) pairs.push({ i, id: m.id, sc }); } });
+  pairs.sort((a, b) => b.sc - a.sc);
+  const out = signups.map(() => ({ id: "", sure: false, alts: [] })), taken = new Set();
+  for (const p of pairs) {
+    const o = out[p.i];
+    if (o.alts.length < 6 && !o.alts.includes(p.id)) o.alts.push(p.id);
+    if (o.id || taken.has(p.id)) continue;
+    o.id = p.id; taken.add(p.id); o.sc = p.sc;
+  }
+  out.forEach((o, i) => {
+    const second = pairs.find(p => p.i === i && p.id !== o.id && !taken.has(p.id));
+    o.sure = o.id && o.sc >= 105 && !(second && Math.floor(second.sc) === Math.floor(o.sc));
+  });
+  return out;
+}
+
+// Healers spread one per group, then tanks, melee, ranged in order; extra players go to the bench.
+function buildRhRoster(rows, size) {
+  const slots = Array(MAX_SLOTS).fill(""), bench = [], groups = size / 5;
+  const raid = rows.filter(r => r.kind === "raid" && r.id), heal = raid.filter(r => r.role === "Soins"), rest = raid.filter(r => r.role !== "Soins");
+  const ord = r => ({ Tank: 0, DPS: 1 })[r.role] ?? 2;
+  rest.sort((a, b) => ord(a) - ord(b) || a.pos - b.pos);
+  heal.forEach((r, k) => {
+    const g = k % groups;
+    for (let s = g * 5 + 4; s >= g * 5; s--) if (!slots[s]) { slots[s] = r.id; return; }
+    bench.push(r.id);
+  });
+  for (const r of rest) { const i = slots.slice(0, size).indexOf(""); if (i >= 0) slots[i] = r.id; else bench.push(r.id); }
+  for (const r of rows) if (r.kind === "bench" && r.id && !bench.includes(r.id)) bench.push(r.id);
+  return { slots, bench };
+}
+
+let rh = null; // { ev, rows: [{...signup, id, sure, alts}] }
+function openRaidHelper() {
+  rh = null; $("rh-link").value = ""; $("rh-json").value = ""; $("rh-step2").hidden = true;
+  $("rh-preview").textContent = ""; $("rh-err").textContent = ""; $("rhapply").disabled = true; $("rhapply").textContent = "Créer le roster";
+  $("scrim").hidden = false; $("rhsheet").hidden = false; $("rh-link").focus();
+}
+$("r-rh").onclick = openRaidHelper;
+
+async function rhLinkChanged() {
+  const id = rhId($("rh-link").value); $("rh-err").textContent = "";
+  $("rh-step2").hidden = !id;
+  if (!id) { if ($("rh-link").value.trim()) $("rh-err").textContent = "Collez le lien d'un événement, par exemple https://raid-helper.xyz/event/1548897741722226699."; return; }
+  $("rh-api").href = rhApi(id);
+  // Where the page is allowed to reach Raid-Helper, skip the copy-paste step.
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch(rhApi(id), { signal: ctl.signal }); clearTimeout(t);
+    if (r.ok && rhId($("rh-link").value) === id) { $("rh-json").value = await r.text(); $("rh-step2").hidden = true; rhPreview(); }
+  } catch { /* blocked by the page's sandbox: paste instead */ }
+}
+$("rh-link").addEventListener("input", () => { clearTimeout(rhLinkChanged.t); rhLinkChanged.t = setTimeout(rhLinkChanged, 200); });
+$("rh-copy").onclick = async () => {
+  const id = rhId($("rh-link").value); if (!id) return;
+  try { await navigator.clipboard.writeText(rhApi(id)); $("rh-copy").textContent = "Adresse copiée"; }
+  catch { $("rh-copy").textContent = rhApi(id); }
+  setTimeout(() => { $("rh-copy").textContent = "Copier l'adresse"; }, 4000);
+};
+$("rh-json").addEventListener("input", () => { clearTimeout(rhPreview.t); rhPreview.t = setTimeout(rhPreview, 200); });
+
+function rhPreview() {
+  const box = $("rh-preview"), err = $("rh-err"); box.textContent = ""; err.textContent = ""; $("rhapply").disabled = true; rh = null;
+  const raw = $("rh-json").value; if (!raw.trim()) return;
+  let ev; try { ev = parseRaidHelper(raw); } catch (e) { err.textContent = e.message; return; }
+  const want = rhId($("rh-link").value);
+  if (want && ev.id && ev.id !== want) { err.textContent = "Ces inscriptions viennent d'un autre événement que le lien ci-dessus."; }
+  const match = matchSignups(ev.signups, state.members);
+  rh = { ev, rows: ev.signups.map((s, i) => ({ ...s, ...match[i] })) };
+  rh.remember = true; rh.target = "new";
+  rhRender();
+}
+
+function rhRender() {
+  const box = $("rh-preview"); box.textContent = "";
+  const { ev, rows } = rh;
+  const when = ev.start ? new Date(ev.start * 1000).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
+  const head = document.createElement("div"); head.style.fontSize = "14px";
+  head.append(Object.assign(document.createElement("b"), { textContent: ev.title }), when ? ` · ${when}` : "");
+  box.append(head);
+
+  const raid = rows.filter(r => r.kind === "raid"), bench = rows.filter(r => r.kind === "bench"), absent = rows.filter(r => r.kind === "absent");
+  const linked = rows.filter(r => r.kind !== "absent" && r.id).length, toCheck = rows.filter(r => r.kind !== "absent" && r.id && !r.sure).length;
+  const sum = document.createElement("div"); sum.className = "line";
+  sum.append(Object.assign(document.createElement("span"), { textContent: `${raid.length} inscrit(s), ${bench.length} en attente, ${absent.length} absent(s)` }),
+    Object.assign(document.createElement("b"), { textContent: `${linked}/${raid.length + bench.length} reliés` }));
+  box.append(sum);
+  if (toCheck) { const p = document.createElement("p"); p.style.cssText = "margin:0;font-size:13px;color:var(--muted)"; p.textContent = `${toCheck} correspondance(s) encadrée(s) à vérifier : pseudo approché ou plusieurs personnages possibles.`; box.append(p); }
+
+  const sorted = [...state.members].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const used = new Map(); rows.forEach((r, i) => { if (r.id) used.set(r.id, i); });
+  const section = (label, list) => {
+    if (!list.length) return;
+    box.append(Object.assign(document.createElement("div"), { className: "rh-sec", textContent: label }));
+    const wrap = document.createElement("div"); wrap.className = "rh-list";
+    for (const r of list) {
+      const i = rows.indexOf(r);
+      const row = document.createElement("div"); row.className = "rh-row" + (r.id ? (r.sure ? "" : " check") : " none");
+      row.style.setProperty("--cls", (CLASSES[r.cls] || {}).color || "var(--line)");
+      const who = document.createElement("div"); who.className = "who";
+      const b = document.createElement("b"); b.textContent = r.name || "Sans nom";
+      if (r.tag) b.append(Object.assign(document.createElement("span"), { className: "rh-tag", textContent: { Tentative: "Peut-être", Late: "En retard", Bench: "Remplaçant" }[r.tag] }));
+      const meta = document.createElement("span"); meta.textContent = [r.cls, r.spec, r.role].filter(Boolean).join(" · ") || "Classe non précisée";
+      who.append(b, meta);
+      const sel = document.createElement("select"); sel.className = "field"; sel.setAttribute("aria-label", `Personnage de ${r.name}`);
+      const none = new Option("— Ne pas importer —", ""); sel.append(none);
+      const label = m => `${m.name} · ${m.class} ${m.level || ""}${m.main ? " (reroll)" : ""}${used.has(m.id) && used.get(m.id) !== i ? " — déjà pris" : ""}`;
+      if (r.alts.length) { const g = document.createElement("optgroup"); g.label = "Suggestions"; r.alts.map(memberById).filter(Boolean).forEach(m => g.append(new Option(label(m), m.id))); sel.append(g); }
+      const all = document.createElement("optgroup"); all.label = "Tous les membres";
+      const sameClass = sorted.filter(m => !r.cls || m.class === r.cls), other = sorted.filter(m => r.cls && m.class !== r.cls);
+      [...sameClass, ...other].filter(m => !r.alts.includes(m.id)).forEach(m => all.append(new Option(label(m), m.id)));
+      sel.append(all); sel.value = r.id;
+      sel.onchange = () => {
+        const v = sel.value;
+        if (v) rows.forEach((o, j) => { if (j !== i && o.id === v) { o.id = ""; o.sure = false; } }); // one character per sign-up
+        r.id = v; r.sure = !!v; rhRender();
+      };
+      row.append(who, sel); wrap.append(row);
+    }
+    box.append(wrap);
+  };
+  section("Inscrits", raid);
+  section("En attente (remplaçants)", bench);
+  if (absent.length) { const p = document.createElement("p"); p.style.cssText = "margin:4px 0 0;font-size:13px;color:var(--muted)"; p.textContent = `Absents, non importés : ${absent.map(r => r.name).join(", ")}`; box.append(p); }
+
+  // Options
+  const opts = document.createElement("div"); opts.className = "rh-opts";
+  const cur = currentRoster();
+  const radio = (val, text) => { const l = document.createElement("label"); const x = document.createElement("input"); x.type = "radio"; x.name = "rh-target"; x.value = val; x.checked = rh.target === val; x.onchange = () => { rh.target = val; rhButton(); }; l.append(x, text); return l; };
+  opts.append(radio("new", "Créer un nouveau roster"));
+  if (cur) opts.append(radio("replace", `Remplacer le contenu de « ${cur.name || "Sans nom"} »`));
+  const rem = document.createElement("label"); const rx = document.createElement("input"); rx.type = "checkbox"; rx.checked = rh.remember; rx.onchange = () => { rh.remember = rx.checked; };
+  rem.append(rx, "Mémoriser les correspondances pour les prochains imports"); opts.append(rem);
+  box.append(opts);
+  rhButton();
+}
+function rhSize() { const n = rh.rows.filter(r => r.kind === "raid" && r.id).length; return SIZES.find(s => s >= n) || 40; }
+function rhButton() {
+  const n = rh.rows.filter(r => r.kind !== "absent" && r.id).length;
+  $("rhapply").disabled = !n || !state.canWrite || !rostersCol;
+  $("rhapply").textContent = rh.target === "replace" ? `Remplacer le roster (${n})` : `Créer le roster (${n} joueurs, ${rhSize()})`;
+}
+
+$("rhapply").onclick = async () => {
+  if (!rh || importing) return;
+  const err = $("rh-err"); err.textContent = "";
+  const size = rhSize(), { slots, bench } = buildRhRoster(rh.rows, size), { ev } = rh;
+  const date = ev.start ? new Date(ev.start * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
+  const source = { raidHelper: ev.id, title: ev.title, start: ev.start };
+  importing = true; $("rhapply").disabled = true; $("rhcancel").disabled = true; $("rhapply").textContent = "Enregistrement…";
+  try {
+    const now = new Date().toISOString(), cur = currentRoster();
+    if (rh.target === "replace" && cur) await saveRoster({ ...cur, size, slots, bench, source });
+    else {
+      const ref = await rostersCol.add({ name: `${ev.title}${date ? " · " + date : ""}`.slice(0, 40), size, slots, bench, source, updatedAt: now });
+      rosterId = ref.id; try { localStorage.setItem("rb-current", ref.id); } catch {}
+    }
+    // Remember Discord id -> character for next time (several characters can share one Discord account).
+    if (rh.remember) for (const r of rh.rows) {
+      const m = r.id && r.userId && memberById(r.id);
+      if (m && m.discordId !== r.userId) { try { await membersCol.doc(m.id).update({ discordId: r.userId }); } catch { break; } }
+    }
+    importing = false; closeSheets(); renderRosters();
+    notice(`Roster importé de Raid-Helper : ${slots.filter(Boolean).length} placé(s), ${bench.length} remplaçant(s).`); setTimeout(() => notice(""), 6000);
+  } catch (e) { writeError(e, err); }
+  finally { importing = false; $("rhcancel").disabled = false; if (rh && !$("rhsheet").hidden) rhButton(); }
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape" && picked) { picked = null; renderRosters(); } });
+
+/* ---------- loot ---------- */
+// lootRaids/{id} = { name, date: "YYYY-MM-DD", rosterId, players: [member ids], names: {id: name at creation},
+//                    counts: {memberId: number}, updatedAt }
+let lootCol = null, lootRaids = [], lootLoaded = false, lootId = null, lootMode = "raid", lootCreating = false, lootDelConfirm = false;
+let testMode = false, testCounts = {}; // test mode: counters live only in this tab, never written
+let recapSel = null;
+try { lootId = localStorage.getItem("lt-current") || null; recapSel = JSON.parse(localStorage.getItem("lt-recap") || "null"); } catch {}
+const writeQueue = {}; // one write at a time per evening
+
+const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const frDate = iso => { try { return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" }); } catch { return iso; } };
+const lootRaid = () => lootRaids.find(r => r.id === lootId) || null;
+function countsOf(r) { return testMode ? (testCounts[r.id] ||= { ...(r.counts || {}) }) : (r.counts || {}); }
+const nameOf = (r, id) => memberById(id)?.name || r.names?.[id] || "Membre parti";
+function persistSel() { try { localStorage.setItem("lt-recap", JSON.stringify(recapSel)); } catch {} }
+
+function bump(r, memberId, delta) {
+  const counts = countsOf(r);
+  const n = Math.max(0, (Number(counts[memberId]) || 0) + delta);
+  if (testMode) { counts[memberId] = n; renderLoot(); return; }
+  if (!state.canWrite) return;
+  lootRaids = lootRaids.map(x => x.id === r.id ? { ...x, counts: { ...(x.counts || {}), [memberId]: n } } : x); renderLoot(); // optimistic
+  // Merge only this player's counter, so two officers on different players never overwrite each other.
+  writeQueue[r.id] = (writeQueue[r.id] || Promise.resolve()).then(() =>
+    lootCol.doc(r.id).update({ counts: { [memberId]: n }, updatedAt: new Date().toISOString() })
+  ).catch(e => notice(e && e.code === "invalid_argument" ? "Vous ne pouvez pas compter les loots : il faut un compte officier, à demander à un GM." : "Le compteur n'a pas été enregistré. Réessayez."));
+}
+function updateRaid(r, patch) {
+  if (testMode || !state.canWrite) return;
+  lootRaids = lootRaids.map(x => x.id === r.id ? { ...x, ...patch } : x); renderLoot();
+  writeQueue[r.id] = (writeQueue[r.id] || Promise.resolve()).then(() => lootCol.doc(r.id).update({ ...patch, updatedAt: new Date().toISOString() }))
+    .catch(() => notice("La soirée n'a pas été enregistrée. Réessayez."));
+}
+
+function renderLoot() {
+  if ($("view-loot").hidden) return;
+  const canEditLoot = state.canWrite && !!lootCol;
+  $("l-new").hidden = !canEditLoot || testMode;
+  $("l-recap-btn").setAttribute("aria-pressed", lootMode === "recap" ? "true" : "false");
+  $("l-recap-btn").className = "btn" + (lootMode === "recap" ? " primary" : "");
+  renderLootCreate();
+
+  const list = $("l-list"); list.textContent = "";
+  const sorted = [...lootRaids].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  if (!lootId && sorted[0]) lootId = sorted[0].id;
+  for (const r of sorted) {
+    const total = Object.values(countsOf(r)).reduce((a, n) => a + (Number(n) || 0), 0);
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-current", lootMode === "raid" && r.id === lootId ? "true" : "false");
+    const n = document.createElement("span"); n.className = "n"; n.textContent = r.name || "Soirée";
+    const s = document.createElement("span"); s.className = "s"; s.textContent = `${frDate(r.date)} · ${r.players.length} joueurs · ${total} loot${total > 1 ? "s" : ""}`;
+    b.append(n, s);
+    b.onclick = () => { lootId = r.id; lootMode = "raid"; lootDelConfirm = false; try { localStorage.setItem("lt-current", r.id); } catch {} renderLoot(); };
+    list.append(b);
+  }
+  if (!sorted.length) { const p = document.createElement("p"); p.className = "rb-hint"; p.textContent = lootLoaded ? "Aucune soirée pour l'instant." : "Chargement…"; list.append(p); }
+
+  const main = $("l-main"); main.textContent = "";
+  if (testMode) {
+    const t = document.createElement("div"); t.className = "testbar";
+    t.append("Mode test : les compteurs ne sont pas enregistrés et disparaissent en quittant ce mode.");
+    const q = document.createElement("button"); q.className = "btn"; q.type = "button"; q.textContent = "Quitter le mode test";
+    q.onclick = () => { testMode = false; testCounts = {}; renderLoot(); };
+    t.append(q); main.append(t);
+  }
+  if (lootMode === "recap") { renderRecap(main, sorted); return; }
+
+  const r = lootRaid();
+  if (!r) {
+    const d = document.createElement("div"); d.className = "rb-empty";
+    const h = document.createElement("h2"); h.textContent = lootCol ? "Aucune soirée de raid" : "Loot indisponible";
+    const p = document.createElement("p"); p.style.margin = "0";
+    p.textContent = !lootCol ? "Connectez-vous avec Discord pour voir le suivi des loots." : canEditLoot ? "Créez une soirée à partir d'un roster : ses joueurs apparaîtront ici avec un compteur de loots." : "Les officiers n'ont pas encore ouvert de soirée.";
+    d.append(h, p);
+    if (canEditLoot && !testMode) { const b = document.createElement("button"); b.className = "btn primary"; b.type = "button"; b.textContent = "Nouvelle soirée"; b.onclick = () => { lootCreating = true; renderLoot(); }; d.append(b); }
+    main.append(d); return;
+  }
+
+  const counts = countsOf(r);
+  const total = Object.values(counts).reduce((a, n) => a + (Number(n) || 0), 0);
+  const head = document.createElement("div"); head.className = "lt-head";
+  const h = document.createElement("h2"); h.textContent = r.name || "Soirée";
+  const meta = document.createElement("span"); meta.className = "meta";
+  const roster = rosters.find(x => x.id === r.rosterId);
+  meta.textContent = `${frDate(r.date)} · ${r.players.length} joueurs · ${total} loot${total > 1 ? "s" : ""} distribué${total > 1 ? "s" : ""}${roster ? ` · roster « ${roster.name} »` : ""}`;
+  head.append(h, meta);
+  const tools = document.createElement("div"); tools.className = "rb-tools";
+  if (!testMode) {
+    const tb = document.createElement("button"); tb.className = "btn"; tb.type = "button"; tb.textContent = "Mode test";
+    tb.title = "Essayer les compteurs sans rien enregistrer"; tb.onclick = () => { testMode = true; testCounts = {}; renderLoot(); };
+    tools.append(tb);
+  }
+  if (canEditLoot && !testMode) {
+    if (!lootDelConfirm) { const del = document.createElement("button"); del.className = "btn danger"; del.type = "button"; del.textContent = "Supprimer"; del.onclick = () => { lootDelConfirm = true; renderLoot(); }; tools.append(del); }
+    else {
+      const c = document.createElement("span"); c.className = "confirm"; c.append(`Supprimer cette soirée et ses ${total} loots ?`);
+      const y = document.createElement("button"); y.className = "btn danger"; y.type = "button"; y.textContent = "Oui, supprimer";
+      y.onclick = async () => { lootDelConfirm = false; const id = r.id; lootId = null; lootRaids = lootRaids.filter(x => x.id !== id); renderLoot(); try { await lootCol.doc(id).delete(); } catch { notice("La suppression n'a pas abouti."); } };
+      const n = document.createElement("button"); n.className = "btn"; n.type = "button"; n.textContent = "Garder"; n.onclick = () => { lootDelConfirm = false; renderLoot(); };
+      c.append(y, n); tools.append(c);
+    }
+  }
+  head.append(tools); main.append(head);
+
+  const canCount = testMode || canEditLoot;
+  const rows = document.createElement("div"); rows.className = "lt-rows";
+  const order = { Tank: 0, Soins: 1, DPS: 2 };
+  const players = [...r.players].sort((a, b) => { const ma = memberById(a), mb = memberById(b);
+    return (order[ma?.role] ?? 3) - (order[mb?.role] ?? 3) || nameOf(r, a).localeCompare(nameOf(r, b), "fr"); });
+  for (const id of players) {
+    const m = memberById(id), n = Number(counts[id]) || 0;
+    const row = document.createElement("div"); row.className = "lt-row";
+    row.style.setProperty("--cls", (m && CLASSES[m.class] || {}).color || "var(--line)");
+    const who = document.createElement("div"); who.className = "who";
+    who.append(Object.assign(document.createElement("b"), { textContent: nameOf(r, id) }));
+    if (m) who.append(Object.assign(document.createElement("span"), { textContent: [m.class, m.role].filter(Boolean).join(" · ") }));
+    const ctr = document.createElement("div"); ctr.className = "counter";
+    const minus = document.createElement("button"); minus.type = "button"; minus.textContent = "−"; minus.disabled = !canCount || n === 0;
+    minus.setAttribute("aria-label", `Retirer un loot à ${nameOf(r, id)}`); minus.onclick = () => bump(r, id, -1);
+    const out = document.createElement("output"); out.textContent = n; out.setAttribute("aria-label", `${n} loot(s)`);
+    const plus = document.createElement("button"); plus.type = "button"; plus.className = "plus"; plus.textContent = "+"; plus.disabled = !canCount;
+    plus.setAttribute("aria-label", `Ajouter un loot à ${nameOf(r, id)}`); plus.onclick = () => bump(r, id, +1);
+    ctr.append(minus, out, plus);
+    if (canEditLoot && !testMode && n === 0) {
+      const x = document.createElement("button"); x.type = "button"; x.className = "icon-btn"; x.textContent = "×"; x.title = "Retirer de la soirée";
+      x.setAttribute("aria-label", `Retirer ${nameOf(r, id)} de la soirée`); x.onclick = () => updateRaid(r, { players: r.players.filter(p => p !== id) });
+      ctr.append(x);
+    }
+    row.append(who, ctr); rows.append(row);
+  }
+  if (!players.length) { const p = document.createElement("div"); p.className = "lt-row"; p.textContent = "Aucun joueur dans cette soirée."; rows.append(p); }
+  main.append(rows);
+
+  if (canEditLoot && !testMode) {
+    const add = document.createElement("div"); add.className = "lt-add";
+    const sel = document.createElement("select"); sel.id = "l-add-sel"; sel.setAttribute("aria-label", "Ajouter un joueur arrivé en cours de raid");
+    const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Ajouter un joueur…"; sel.append(o0);
+    state.members.filter(m => !r.players.includes(m.id)).sort((a, b) => a.name.localeCompare(b.name, "fr")).forEach(m => {
+      const o = document.createElement("option"); o.value = m.id; o.textContent = `${m.name} (${m.class})`; sel.append(o); });
+    sel.onchange = () => { const id = sel.value; if (!id) return; updateRaid(r, { players: [...r.players, id], names: { ...(r.names || {}), [id]: memberById(id)?.name || "" } }); };
+    add.append(sel); main.append(add);
+  }
+}
+
+function renderLootCreate() {
+  const box = $("l-create"); box.textContent = "";
+  box.hidden = !lootCreating || testMode;
+  if (box.hidden) return;
+  const rs = [...rosters].sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  if (!rs.length) {
+    const p = document.createElement("p"); p.className = "rb-hint"; p.textContent = "Créez d'abord un roster dans l'onglet Rosters de raid.";
+    const c = document.createElement("button"); c.className = "btn"; c.type = "button"; c.textContent = "Fermer"; c.onclick = () => { lootCreating = false; renderLoot(); };
+    box.append(p, c); return;
+  }
+  const lr = document.createElement("label"); lr.append("Roster du jour");
+  const sel = document.createElement("select"); sel.id = "l-c-roster";
+  rs.forEach(r => { const o = document.createElement("option"); o.value = r.id; o.textContent = `${r.name} (${r.slots.slice(0, r.size).filter(Boolean).length})`; sel.append(o); });
+  lr.append(sel);
+  const ld = document.createElement("label"); ld.append("Date");
+  const date = document.createElement("input"); date.type = "date"; date.id = "l-c-date"; date.value = todayISO(); ld.append(date);
+  const ln = document.createElement("label"); ln.append("Nom");
+  const name = document.createElement("input"); name.id = "l-c-name"; name.maxLength = 40; name.value = rs[0].name; ln.append(name);
+  sel.onchange = () => { name.value = rs.find(r => r.id === sel.value)?.name || ""; };
+  const lb = document.createElement("label"); lb.className = "chk";
+  const bench = document.createElement("input"); bench.type = "checkbox"; bench.id = "l-c-bench"; lb.append(bench, " Inclure les remplaçants");
+  const row = document.createElement("div"); row.className = "row";
+  const cancel = document.createElement("button"); cancel.className = "btn"; cancel.type = "button"; cancel.textContent = "Annuler"; cancel.onclick = () => { lootCreating = false; renderLoot(); };
+  const ok = document.createElement("button"); ok.className = "btn primary"; ok.type = "button"; ok.textContent = "Créer";
+  ok.onclick = async () => {
+    const r = rosters.find(x => x.id === sel.value); if (!r) return;
+    const players = [...new Set([...r.slots.slice(0, r.size), ...(bench.checked ? r.bench : [])].filter(id => id && memberById(id)))];
+    const names = Object.fromEntries(players.map(id => [id, memberById(id).name]));
+    ok.disabled = true;
+    try {
+      const ref = await lootCol.add({ name: name.value.trim().slice(0, 40) || r.name, date: date.value || todayISO(), rosterId: r.id, players, names, counts: {}, updatedAt: new Date().toISOString() });
+      lootId = ref.id; lootMode = "raid"; lootCreating = false; try { localStorage.setItem("lt-current", ref.id); } catch {}
+      renderLoot();
+    } catch (e) { ok.disabled = false; notice(e && e.code === "invalid_argument" ? "Vous ne pouvez pas créer de soirée : il faut un compte officier, à demander à un GM." : "La soirée n'a pas été créée. Réessayez."); }
+  };
+  row.append(cancel, ok);
+  box.append(lr, ld, ln, lb, row);
+}
+
+// Pure: totals over the chosen evenings.
+function lootTotals(raids, countsFor) {
+  const by = new Map();
+  for (const r of raids) {
+    const c = countsFor(r);
+    for (const id of r.players) { const e = by.get(id) || { id, name: nameOf(r, id), raids: 0, loots: 0 }; e.raids++; e.loots += Number(c[id]) || 0; by.set(id, e); }
+    for (const [id, n] of Object.entries(c)) if (!r.players.includes(id) && Number(n)) { const e = by.get(id) || { id, name: nameOf(r, id), raids: 0, loots: 0 }; e.loots += Number(n); by.set(id, e); }
+  }
+  return [...by.values()].sort((a, b) => b.loots - a.loots || (a.loots / (a.raids || 1)) - (b.loots / (b.raids || 1)) || a.name.localeCompare(b.name, "fr"));
+}
+
+function renderRecap(main, sorted) {
+  if (!Array.isArray(recapSel)) recapSel = sorted.slice(0, 4).map(r => r.id);
+  recapSel = recapSel.filter(id => sorted.some(r => r.id === id));
+  const head = document.createElement("div"); head.className = "lt-head";
+  head.append(Object.assign(document.createElement("h2"), { textContent: "Récapitulatif des loots" }));
+  main.append(head);
+  if (!sorted.length) { const p = document.createElement("p"); p.className = "rb-hint"; p.textContent = "Aucune soirée enregistrée."; main.append(p); return; }
+
+  const tools = document.createElement("div"); tools.className = "lt-pick-tools";
+  const mk = (label, fn) => { const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = label; b.onclick = () => { recapSel = fn(); persistSel(); renderLoot(); }; tools.append(b); };
+  mk("4 dernières", () => sorted.slice(0, 4).map(r => r.id));
+  mk("10 dernières", () => sorted.slice(0, 10).map(r => r.id));
+  mk("Toutes", () => sorted.map(r => r.id));
+  mk("Aucune", () => []);
+  main.append(tools);
+  const pick = document.createElement("div"); pick.className = "lt-pick";
+  for (const r of sorted) {
+    const l = document.createElement("label");
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = recapSel.includes(r.id);
+    cb.onchange = () => { recapSel = cb.checked ? [...recapSel, r.id] : recapSel.filter(x => x !== r.id); persistSel(); renderLoot(); };
+    const t = Object.values(countsOf(r)).reduce((a, n) => a + (Number(n) || 0), 0);
+    l.append(cb, r.name || "Soirée", Object.assign(document.createElement("span"), { className: "d", textContent: `${frDate(r.date)} · ${t} loot${t > 1 ? "s" : ""}` }));
+    pick.append(l);
+  }
+  main.append(pick);
+
+  const chosen = sorted.filter(r => recapSel.includes(r.id));
+  const totals = lootTotals(chosen, countsOf);
+  const sumLoots = totals.reduce((a, e) => a + e.loots, 0);
+  const sum = document.createElement("div"); sum.className = "rb-sum";
+  for (const [k, v] of [["Soirées", chosen.length], ["Loots", sumLoots], ["Joueurs", totals.length]]) {
+    const p = document.createElement("span"); p.className = "pill"; p.append(k + " ", Object.assign(document.createElement("b"), { textContent: v })); sum.append(p); }
+  main.append(sum);
+  if (!chosen.length) { const p = document.createElement("p"); p.className = "rb-hint"; p.textContent = "Cochez au moins une soirée."; main.append(p); return; }
+
+  const box = document.createElement("div"); box.className = "table-box";
+  const t = document.createElement("table"); t.className = "lt-table";
+  const hr = t.createTHead().insertRow();
+  [["Joueur", ""], ["Présences", "num"], ["Loots", "num"], ["Par soirée", "num"]].forEach(([l, c]) => { const th = document.createElement("th"); th.textContent = l; th.className = c; th.scope = "col"; hr.append(th); });
+  const max = Math.max(1, ...totals.map(e => e.loots));
+  const tb = t.createTBody();
+  for (const e of totals) {
+    const tr = tb.insertRow(); const m = memberById(e.id);
+    const c0 = tr.insertCell(); const nm = document.createElement("div"); nm.className = "name";
+    const d = document.createElement("i"); d.className = "cdot"; d.style.background = (m && CLASSES[m.class] || {}).color || "#999";
+    nm.append(d, e.name); c0.append(nm);
+    const c1 = tr.insertCell(); c1.className = "num"; c1.textContent = `${e.raids}/${chosen.length}`;
+    const c2 = tr.insertCell(); c2.className = "num"; c2.append(String(e.loots));
+    const bar = document.createElement("span"); bar.className = "bar"; bar.style.width = `${Math.round(e.loots / max * 60)}px`; c2.append(bar);
+    const c3 = tr.insertCell(); c3.className = "num"; c3.textContent = e.raids ? (e.loots / e.raids).toFixed(2) : "—";
+  }
+  t.style.minWidth = "0"; box.append(t); main.append(box);
+}
+
+$("l-new").onclick = () => { lootCreating = !lootCreating; renderLoot(); };
+$("l-recap-btn").onclick = () => { lootMode = lootMode === "recap" ? "raid" : "recap"; renderLoot(); };
+
+/* ---------- site: Discord account, Battle.net refresh, access ---------- */
+const ROLE_LABEL = { member: "Membre", officer: "Officier", admin: "GM" };
+(async () => {
+  const me = await site.me, acc = $("account"); acc.textContent = "";
+  if (me.user) {
+    const who = document.createElement("span"); who.className = "who";
+    if (me.user.avatar) { const img = document.createElement("img"); img.src = me.user.avatar; img.alt = ""; who.append(img); }
+    who.append(me.user.name || "Compte Discord");
+    who.append(Object.assign(document.createElement("span"), { className: "rolep", textContent: ROLE_LABEL[me.user.role] || me.user.role }));
+    const out = document.createElement("a"); out.href = "/api/auth/logout"; out.className = "btn"; out.textContent = "Se déconnecter";
+    acc.append(who, out);
+  } else if (me.discord) {
+    const a = document.createElement("a"); a.href = "/api/auth/discord"; a.className = "btn primary"; a.textContent = "Se connecter avec Discord";
+    acc.append(a);
+  }
+  if (me.devLogin) for (const r of ["admin", "officer", "member"]) {
+    const a = document.createElement("a"); a.href = `/api/auth/dev?role=${r}`; a.className = "btn"; a.textContent = `Test ${ROLE_LABEL[r]}`; acc.append(a);
+  }
+  const role = me.user && me.user.role;
+  $("bnet-sync").hidden = !(me.bnet && (role === "officer" || role === "admin"));
+  $("access").hidden = role !== "admin";
+  if (/[?&]login=cancelled/.test(location.search)) { notice("Connexion Discord annulée."); history.replaceState(null, "", location.pathname + location.hash); }
+})();
+
+$("bnet-sync").onclick = async () => {
+  const b = $("bnet-sync"); b.disabled = true; b.textContent = "Actualisation… (jusqu'à une minute)";
+  try {
+    const s = await site.api("bnet-sync", { method: "POST", body: "{}" });
+    notice(`Battle.net : ${s.read} personnages lus, ${s.withGear} équipements, ${s.added} ajouté(s), ${s.updated} mis à jour, ${s.items} objet(s) décrit(s).` +
+      (s.left.length ? ` Plus dans la guilde : ${s.left.slice(0, 8).join(", ")}${s.left.length > 8 ? "…" : ""} (à retirer à la main si besoin).` : "") +
+      (s.partial ? " Temps écoulé avant la fin : relancez pour terminer." : ""));
+  } catch (e) { notice("L'actualisation Battle.net a échoué. " + (e.message && e.message !== e.code ? e.message : "Réessayez dans un moment.")); }
+  finally { b.disabled = false; b.textContent = "Actualiser (Battle.net)"; }
+};
+
+async function renderAccess(list) {
+  const box = $("acc-list"); box.textContent = "";
+  for (const u of list) {
+    const row = document.createElement("div"); row.className = "acc-row";
+    if (u.avatar) { const img = document.createElement("img"); img.src = u.avatar; img.alt = ""; row.append(img); }
+    else row.append(Object.assign(document.createElement("span"), { className: "ph" }));
+    const nm = document.createElement("div"); nm.className = "nm";
+    nm.append(Object.assign(document.createElement("b"), { textContent: u.name || "Sans nom" }),
+      Object.assign(document.createElement("span"), { textContent: `Discord ${u.id}${u.lastSeen ? " · vu le " + new Date(u.lastSeen).toLocaleDateString("fr-FR") : ""}` }));
+    const sel = document.createElement("select"); sel.className = "field"; sel.setAttribute("aria-label", `Rôle de ${u.name}`);
+    for (const r of ["member", "officer", "admin"]) sel.append(new Option(ROLE_LABEL[r], r));
+    sel.value = u.role; sel.disabled = !!u.fixed; if (u.fixed) sel.title = "GM défini dans la configuration du site";
+    sel.onchange = async () => {
+      $("acc-err").textContent = ""; sel.disabled = true;
+      try { renderAccess((await site.api("users", { method: "POST", body: JSON.stringify({ discordId: u.id, role: sel.value }) })).users); }
+      catch (e) { $("acc-err").textContent = e.message && e.message !== e.code ? e.message : "Le changement n'a pas été enregistré."; sel.value = u.role; sel.disabled = false; }
+    };
+    row.append(nm, sel); box.append(row);
+  }
+}
+$("access").onclick = async () => {
+  $("acc-err").textContent = ""; $("acc-list").textContent = "Chargement…";
+  $("scrim").hidden = false; $("accsheet").hidden = false;
+  try { renderAccess((await site.api("users")).users); } catch (e) { $("acc-list").textContent = ""; $("acc-err").textContent = "La liste n'a pas pu être chargée."; }
+};
+
+/* ---------- data ---------- */
+render();
+applyView();
+(async () => {
+  db = await window.claude?.use?.("db");
+  if (!db) { state.loaded = true; state.canWrite = false; render(); notice("Connectez-vous avec Discord pour voir le registre de la guilde."); return; }
+  const user = await claude.use("user");
+  const cw = user ? await user.can("data.write") : null;
+  state.canWrite = cw !== false;
+  state.canAdmin = user ? await user.canEdit() : false;
+
+  membersCol = db.collection("members");
+  guildDoc = db.doc("guild/info");
+  const SLOW = "Le registre ne répond pas encore. Les données affichées peuvent être incomplètes.";
+  const timer = setTimeout(() => notice(SLOW), 10000);
+  membersCol.onSnapshot(snap => {
+    state.members = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(m => m.name);
+    if (!snap.metadata.fromCache) { clearTimeout(timer); if ($("notice").textContent === SLOW) notice(""); }
+    state.loaded = true; render();
+  }, e => { clearTimeout(timer); state.loaded = true; render(); notice("Le registre n'est plus accessible depuis cette page."); });
+  guildDoc.onSnapshot(snap => { state.guild = snap.exists ? snap.data() : {}; render(); }, () => {});
+  rostersCol = db.collection("rosters");
+  rostersCol.onSnapshot(snap => {
+    rosters = snap.docs.map(d => normRoster({ id: d.id, ...d.data() }));
+    renderRosters(); renderLoot();
+  }, () => {});
+  lootCol = db.collection("lootRaids");
+  lootCol.onSnapshot(snap => {
+    lootRaids = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => Array.isArray(r.players));
+    lootLoaded = true; renderLoot();
+  }, () => { lootLoaded = true; renderLoot(); });
+  itemsCol = db.collection("items");
+  itemsCol.onSnapshot(snap => {
+    GAME_ITEMS = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+    if (armoryId && !$("armory").hidden) renderArmory();
+  }, () => {});
+})();
+</script>
+
+</body>
+</html>
