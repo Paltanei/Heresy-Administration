@@ -89,3 +89,5 @@ These buttons never work on Vercel.
   Writes to the same document merge nested fields, so two officers counting loot at the same time do not overwrite each other.
 - Raid-Helper: the page reads `raid-helper.xyz/api/v4/events/<id>` directly (public API, open CORS).
 - Battle.net and Discord secrets stay in Vercel's variables. The page never sees them.
+
+test
