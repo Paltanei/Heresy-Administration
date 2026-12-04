@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
-for (const f of [".env.local", ".env.production.local"]) {
+for (const f of [".env.local", ".env.development.local", ".env.production.local"]) {
   const p = join(ROOT, f); if (!existsSync(p)) continue;
   for (const line of readFileSync(p, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*"?(.*?)"?\s*$/); if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];

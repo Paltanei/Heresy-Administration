@@ -60,12 +60,27 @@ data was migrated on 2026-12-04. **The site is now the reference**: the artifact
 
 ```
 npm install
-npm run dev         # http://localhost:3000, local database in .data/ (npm run import-dump to fill it)
+npm i -g vercel                     # once; on Windows PowerShell call vercel.cmd
+vercel login                        # Vercel account invited to the heresy2 team
+vercel link --project heresy_admin --scope heresy2
+vercel env pull .env.development.local --environment=development   # Neon DEV database link
+npm run dev                         # http://localhost:3000 — the console shows "base : Neon"
 npm test
 ```
 
+- **Three databases, never mixed up**:
+  - **Production** (Neon, `main` branch): only the deployed site touches it.
+    Its link exists only in Vercel, as a sensitive variable that cannot be read back.
+  - **Dev** (Neon branch, copied from prod on 2026-12-04): used by `npm run dev` on every PC
+    and by the Vercel *Preview* deployments of branches.
+    Test anything you like on it, add or delete: production does not see it.
+  - **Local PGlite** (`.data/`): only when `.env.development.local` is missing (no network, automated tests).
+- Never put the production link in an `.env*` file. Production data is only touched through the site
+  or with `npm run import-dump -- --remote https://heresyadmin.vercel.app` (CRON_SECRET key), and always on purpose.
+- To reset the dev database from prod: in Neon, *Reset from parent* on the dev branch.
 - `.env.local` (never committed): `DEV_LOGIN=1` shows "Test GM / Officier / Membre" buttons
   (disabled on Vercel); `BNET_ENV_FILE=../../bnet.env` reuses your own Battle.net keys.
+  The test buttons write to the dev database like a real officer would.
 - Check every change in the browser on `npm run dev` (with the right role) before pushing.
 - **Every push to `main` deploys to production** on Vercel. With several people on the project, work on a branch
   and open a pull request: Vercel builds a *preview* of each branch to test.
@@ -110,5 +125,6 @@ npm test
 - To do: **Discord login** (create the Discord application, redirect
   `https://heresyadmin.vercel.app/api/auth/callback`, set the 3 variables, then give the officers their roles in **Accès**).
   Until then nobody can edit from the site.
+- Neon dev database in place (Development + Preview), production isolated.
 - Ideas raised: limit reading to members of the Heresy Discord server, clean up the characters who left
-  (e.g. Jayson Pincebourse), a `DATABASE_URL` for Preview to test branches against a separate database.
+  (e.g. Jayson Pincebourse).

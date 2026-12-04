@@ -15,6 +15,8 @@ function loadEnv(file, map = k => k) {
   }
 }
 loadEnv(join(ROOT, ".env.local"));
+// Dev database (vercel env pull .env.development.local --environment=development). Never the production one.
+loadEnv(join(ROOT, ".env.development.local"));
 // Optional: reuse the armory kit's bnet.env (CLIENT_ID / CLIENT_SECRET) without copying the keys.
 if (process.env.BNET_ENV_FILE) loadEnv(resolve(ROOT, process.env.BNET_ENV_FILE), k => ({ CLIENT_ID: "BNET_CLIENT_ID", CLIENT_SECRET: "BNET_CLIENT_SECRET" })[k]);
 

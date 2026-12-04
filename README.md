@@ -72,7 +72,8 @@ npm run dev        # http://localhost:3000
 npm test
 ```
 
-Without `DATABASE_URL`, data goes to a test database in `.data/` (load it with `npm run import-dump`).
+With `vercel env pull .env.development.local --environment=development`, `npm run dev` uses the **Neon dev database**
+(never production). Without that file, data goes to a test database in `.data/` (load it with `npm run import-dump`).
 With `DEV_LOGIN=1` in `.env.local`, buttons let you log in as GM, officer or member without Discord.
 These buttons never work on Vercel.
 
